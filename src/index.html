@@ -22,6 +22,10 @@
     --wall: #22303f; --table: #7a4a2b;
     --sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
     --pixel: 'Galmuri11', system-ui, sans-serif;
+    --enter-time: 150ms; --enter-rise: 8px; --ease: ease-out;
+    --bar-time: 250ms; --pop-time: 160ms; --step: steps(1, end);
+    --blink-time: 200ms; --caught-time: 500ms;
+    --panel-time: 300ms; --panel-steps: steps(3); --panel-rise: 6px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -72,50 +76,51 @@
     font: 600 16px/22px var(--sans); color: var(--text); background: var(--panel-2);
   }
   .btn:active:enabled { --depth: 2px; translate: 0 2px; }
-  .v-burn { color: var(--hot); }
-  .v-good { color: var(--primary); }
-  .v-ok { color: var(--text); }
-  .v-lost { color: var(--secondary); }
-  .v-cool, .v-cold { color: var(--cool); }
-
   /* HUD */
   #hud { position: absolute; inset: 0 0 auto; height: 72px; pointer-events: none; }
   #hud > * { position: absolute; }
   #chip {
-    left: 6px; top: 6px; width: 64px; height: 20px;
-    text-align: center; font-weight: 600; line-height: 16px; white-space: nowrap;
+    left: 6px; top: 6px; width: 76px; height: calc(22 * var(--u));
+    display: grid; grid-template-rows: 26px 14px;
+    text-align: center; font-weight: 600; white-space: nowrap;
   }
+  #score { font: 700 24px/26px var(--pixel); }
+  #score-line { font-size: 12px; line-height: 14px; }
+  #hud.passed #chip { background: var(--primary); border-color: var(--primary); color: var(--panel); }
   .bite {
-    left: calc(76px + var(--i) * 16px); top: 9px; width: 14px; height: 14px;
+    left: calc(88px + var(--i) * 11 * var(--u)); top: 6px;
+    width: calc(9 * var(--u)); height: calc(9 * var(--u)); padding: var(--u);
   }
   .bite:not(.current, .eaten) { opacity: 0.45; }
   .bite.current { border-color: var(--text); }
-  .bite.eaten { background-image: linear-gradient(to top, var(--gain-color, currentColor) var(--gain), transparent 0); }
-  .bite.v-cool { --gain-color: var(--cool-fill); }
-  .bite:is(.v-cold, .v-lost) { background-image: linear-gradient(transparent 40%, currentColor 40% 60%, transparent 60%); }
-  .bite.v-burn { background: var(--hot-fill); }
-  .caught { left: 264px; top: 7px; width: 18px; height: 18px; }
+  .bite.eaten { background-image: linear-gradient(to top, var(--gain-color) var(--gain), transparent 0); }
+  .caught { left: 264px; top: 6px; width: 18px; height: 18px; }
   .caught + .caught { left: 286px; }
   .caught.warn { box-shadow: 0 2px var(--hot); }
-  #bar { left: 6px; top: 40px; width: 298px; height: 12px; }
+  #bar { left: 88px; top: 36px; width: 216px; height: calc(7 * var(--u)); }
   #fill { position: absolute; inset: 0 auto 0 0; width: var(--record); background: var(--primary); }
   @media (prefers-reduced-motion: no-preference) {
-    #hud.revealed #fill { transition: width 250ms linear; }
-    .caught.warn { animation: caught-blink 0.5s steps(1, end) 3; }
+    #card, .screen { animation: enter var(--enter-time) var(--ease); }
+    #hud.revealed #fill { transition: width var(--bar-time) var(--ease); }
+    #hud.revealed #score { animation: pop var(--pop-time) var(--step); }
+    #hud.passed #chip.crossed { animation: pass-blink var(--blink-time) var(--step) 2; }
+    .caught.warn { animation: caught-blink var(--caught-time) var(--step) 3; }
     #hud.chewing .caught.warn { animation-play-state: paused; }
   }
+  @keyframes enter { from { transform: translateY(var(--enter-rise)); } to { transform: translateY(0); } }
+  @keyframes pop { from { translate: 0 calc(-1 * var(--u)); } 50%, to { translate: 0 0; } }
+  @keyframes pass-blink { 50% { background: var(--panel); color: var(--text); } }
   @keyframes caught-blink { 50% { opacity: 0.35; } }
-  /* Align the markers to the 294px inner track, keeping their labels clear of it. */
   #notch, #pass-label { --goal: var(--pass); }
   #star, #best-label { --goal: var(--best); }
   #notch, #star, #pass-label, #best-label {
-    left: calc(8px + 294px * var(--goal) / 100); translate: -50% 0;
+    left: calc(90px + 212px * var(--goal) / 100); translate: -50% 0;
   }
-  #notch { top: 36px; width: 2px; height: 20px; background: var(--text); }
+  #notch { top: 32px; width: 2px; height: 22px; background: var(--text); }
   #hud.passed #notch { background: var(--primary); }
-  #star { top: 28px; width: 10px; height: 10px; }
-  .hud-label { top: 58px; line-height: 14px; color: var(--primary); white-space: nowrap; }
-  #caught-label { right: 102px; top: 9px; color: var(--hot); }
+  #star { top: 26px; width: 10px; height: 10px; }
+  .hud-label { top: 54px; line-height: 14px; color: var(--primary); background: var(--panel); white-space: nowrap; }
+  #caught-label { right: 102px; top: 8px; color: var(--hot); }
   #hud:not(.first) .hud-label { display: none; }
   #snd { right: 6px; top: 6px; width: 44px; pointer-events: auto; padding: 0; }
   #snd svg { display: block; margin: auto; width: 32px; height: 32px; }
@@ -125,15 +130,19 @@
     position: absolute; left: 62px; bottom: 10px; max-width: 290px; padding: 2px 6px;
     color: var(--secondary); word-break: keep-all; pointer-events: none;
   }
+  #hint:is([data-phase="hold"], [data-phase="pick"]) {
+    left: 50%; translate: -50% 0; top: 78px; bottom: auto;
+    width: max-content; max-width: 348px; text-align: center;
+  }
   #hint:empty { display: none; }
   #blow { position: absolute; left: 6px; bottom: 10px; width: 48px; height: 48px; }
-  #blow:disabled { opacity: 0.45; cursor: default; }
+  #blow:disabled { cursor: default; border-color: var(--secondary-depth); color: var(--secondary); }
   #blow::after {
     content: ''; position: absolute; left: 4px; bottom: 4px; height: 4px;
     width: calc((100% - 8px) * var(--b, 1)); background: var(--cool-fill);
   }
   #blow.on::after { background: var(--cool); }
-  #blow.empty::after { width: 36px; background: var(--hot-fill); }
+  #blow.empty::after { width: 36px; background: var(--secondary); }
 
   /* One fixed box for every verdict. The pot stays visible through and below it. */
   #card {
@@ -147,8 +156,11 @@
   }
   #c-temp { font: 700 48px/56px var(--pixel); }
   #c-amt { font: 700 36px/56px var(--pixel); text-align: right; }
-  #c-verdict { font: 700 24px/32px var(--pixel); grid-column: 1 / -1; }
+  #c-word { display: flex; align-items: center; gap: 6px; grid-column: 1 / -1; }
+  #c-verdict { font: 700 24px/32px var(--pixel); }
+  #c-sign, .r-sign { width: calc(7 * var(--u)); height: calc(7 * var(--u)); }
   #c-sc { text-align: right; }
+  #c-sc, #c-cause { color: var(--text-2); }
 
   /* Start and result */
   .screen {
@@ -156,7 +168,7 @@
     align-items: center; text-align: center; color: var(--secondary);
   }
   #start { display: flex; flex-direction: column; justify-content: space-evenly; }
-  #s-title, #r-grade { margin: 0; font: 700 36px/46px var(--pixel); color: var(--primary); }
+  #s-title { margin: 0; font: 700 36px/46px var(--pixel); color: var(--primary); }
   #s-comic {
     display: grid; grid-template-columns: repeat(2, 164px); grid-auto-rows: 140px;
     flex: none;
@@ -180,13 +192,13 @@
   .panel:nth-child(3) .bubble { justify-self: end; margin-right: 10px; }
   .panel:last-child .bubble { justify-self: start; margin-left: 10px; }
   @media (prefers-reduced-motion: no-preference) {
-    #s-comic:not(.shown) .panel { animation: panel-in 300ms steps(3) backwards; }
-    #s-comic:not(.shown) .panel:nth-child(2) { animation-delay: 300ms; }
-    #s-comic:not(.shown) .panel:nth-child(3) { animation-delay: 600ms; }
-    #s-comic:not(.shown) .panel:nth-child(4) { animation-delay: 900ms; }
+    #s-comic:not(.shown) .panel { animation: panel-in var(--panel-time) var(--panel-steps) backwards; }
+    #s-comic:not(.shown) .panel:nth-child(2) { animation-delay: var(--panel-time); }
+    #s-comic:not(.shown) .panel:nth-child(3) { animation-delay: calc(2 * var(--panel-time)); }
+    #s-comic:not(.shown) .panel:nth-child(4) { animation-delay: calc(3 * var(--panel-time)); }
   }
   @keyframes panel-in {
-    from { visibility: hidden; transform: translateY(6px); }
+    from { visibility: hidden; transform: translateY(var(--panel-rise)); }
     to { visibility: visible; transform: translateY(0); }
   }
   #s-no { display: none; }
@@ -201,14 +213,21 @@
     align-content: space-evenly;
   }
   #result > :not(.r-bite) { grid-column: 1 / -1; }
-  #r-grade { word-break: keep-all; text-wrap: balance; }
-  #r-grade.failed { color: var(--hot); }
-  #r-score { font: 700 24px/32px var(--pixel); color: var(--text); }
+  #r-grade {
+    margin: 0; padding: 4px 0; font: 700 48px/60px var(--pixel);
+    background: var(--primary); color: var(--panel);
+  }
+  #r-grade.failed { --hot: var(--hot-fill); background: var(--hot); color: var(--text); }
+  #r-reason { color: var(--hot); font: 600 16px/22px var(--sans); }
+  #r-reason:empty { display: none; }
+  #r-score { display: flex; align-items: baseline; justify-content: center; gap: 8px; color: var(--text); }
+  #r-value { font: 700 36px/44px var(--pixel); }
+  #r-max { font: 600 16px/22px var(--sans); }
   .r-bite {
-    display: grid; grid-row: span 3; grid-template-rows: subgrid;
+    display: grid; grid-template-rows: 68px 18px 32px 18px;
     justify-items: center; align-items: center;
   }
-  .r-bite canvas { width: 64px; height: 68px; background: var(--panel-2); }
+  .r-bite > canvas:first-child { width: 64px; height: 68px; background: var(--panel-2); }
   .r-temp { font: 700 24px/32px var(--pixel); }
   #r-btns {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px;
@@ -229,7 +248,7 @@
     <canvas id="cv" width="180" height="320"></canvas>
 
     <div id="hud" role="status">
-      <span id="chip" class="chip"></span>
+      <div id="chip"><span id="score"></span><span id="score-line"></span></div>
       <canvas class="bite" style="--i: 0" width="5" height="5"></canvas>
       <canvas class="bite" style="--i: 1" width="5" height="5"></canvas>
       <canvas class="bite" style="--i: 2" width="5" height="5"></canvas>
@@ -270,7 +289,7 @@
     <div id="card" class="hidden">
       <div id="c-temp"></div>
       <div id="c-amt"></div>
-      <div id="c-verdict"></div>
+      <div id="c-word"><span id="c-verdict"></span><canvas id="c-sign" width="7" height="7" aria-hidden="true"></canvas></div>
       <div id="c-cause"></div>
       <div id="c-sc"></div>
     </div>
@@ -298,12 +317,14 @@
 
     <div id="result" class="screen hidden">
       <h2 id="r-grade"></h2>
-      <div id="r-score"></div>
+      <div id="r-reason"></div>
+      <div id="r-score"><span id="r-value"></span><span id="r-max"></span></div>
       <div id="r-goal"></div>
       <div id="r-story"></div>
       <template id="r-bite">
         <div class="r-bite">
           <canvas width="32" height="34" aria-hidden="true"></canvas>
+          <canvas class="r-sign" width="7" height="7" aria-hidden="true"></canvas>
           <span class="r-temp"></span>
           <span class="r-points"></span>
         </div>

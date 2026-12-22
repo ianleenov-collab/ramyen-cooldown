@@ -15,7 +15,8 @@
     // bowl
     TbStart: 98, TbJitter: 1, TbFall: 0.10,
     // pick (twirl)
-    biteSize: 0.2, pickTime: 0.6, lostUnder: 0.10,
+    // bites differ in size (seen on the chopsticks); size changes cooling, never the score
+    biteSize: 0.2, sizeSpread: 0.4, pickTime: 0.6, lostUnder: 0.5,
     // every bite comes up from a different spot of the pot
     heatSpread: 19, tangleOdds: [0.34, 0.70],
     // clump
@@ -29,7 +30,7 @@
     // shake
     shakeSpeed: 600, shakeMax: 1.5, shakeTau: 0.15,
     // heat exchange
-    sizeBase: 1.25, sizePerA: 1.2, sizeMin: 0.7, sizeMax: 1.2,
+    sizeBase: 1.6, sizePerA: 3, sizeMin: 0.7, sizeMax: 1.4,
     airBase: 0.008, airBlow: 0.40, airShake: 0.002,
     scBase: 0.005, scGain: 0.76,
     scToSurf: 0.6, coreAir: 0.08,
@@ -76,6 +77,7 @@
   }
 
   function startPick(s) {
+    var P = PARAMS;
     s.phase = 'pick';
     s.type = null;
     s.holdT = 0; s.aTarget = 0; s.a = 0;
@@ -83,6 +85,7 @@
     s.rng = mulberry32(s.seed * 31 + s.biteIndex);
     s.tangleRoll = s.rng();
     s.heatRoll = s.rng();
+    s.size = P.biteSize * rand(s.rng, 1 - P.sizeSpread, 1 + P.sizeSpread);
   }
 
   function coolBowl(s, dt) { s.Tb -= PARAMS.TbFall * dt; s.time += dt; }
@@ -98,7 +101,7 @@
     recoverBreath(s, dt);
     if (holding) {
       s.holdT += dt;
-      s.aTarget = Math.min(s.R, P.biteSize * Math.min(1, s.holdT / P.pickTime));
+      s.aTarget = s.size * Math.min(1, s.holdT / P.pickTime);
     }
   }
 
@@ -110,8 +113,8 @@
   function liftBite(s) {
     var P = PARAMS;
     s.type = pickType(s);
-    var a = Math.min(s.R, P.biteSize);
-    s.R -= a;
+    var a = s.size;
+    s.R = Math.max(0, s.R - P.biteSize);
     s.a = a;
     s.spill = 0;
     var range = P.clumpRanges[s.type];
@@ -191,15 +194,15 @@
     return p >= P.coolFrom - 10 ? 'cool3' : 'cool4';
   }
 
-  function verdictOf(p, a) {
+  function verdictOf(p, a, size) {
     var P = PARAMS;
     if (a < 0.01) return 'lost';           // empty chopsticks cannot burn him
     if (p >= P.burnFrom) return 'burn';
-    if (a < P.lostUnder) return 'lost';
+    if (a < P.lostUnder * size) return 'lost';
     return p >= P.lo ? 'good' : p >= P.okFrom ? 'ok' : p >= P.coolFrom ? 'cool' : 'cold';
   }
   var VERDICT_TEXT = {
-    burn: '앗 뜨거', good: '겨우 참음', ok: '먹을 만함', cool: '미지근함', cold: '다 식음', lost: '면이 다 떨어짐'
+    burn: '앗 뜨거', good: '겨우 참음', ok: '먹을 만함', cool: '미지근함', cold: '다 식음', lost: '면을 흘림'
   };
 
   function causeOf(s, p) {
@@ -210,7 +213,7 @@
   function eat(s) {
     var P = PARAMS;
     var p = Math.round(perceived(s));   // judge the same integer the screen shows
-    var v = verdictOf(p, s.a);
+    var v = verdictOf(p, s.a, s.size);
     var res = {
       type: s.type, P: p, S: s.S, C: s.C, a: s.a, c: s.c, points: P.points[v], spill: s.spill || 0,
       step: v === 'lost' ? 'cool2' : stepOf(p), verdict: v, verdictText: VERDICT_TEXT[v], cause: causeOf(s, p)

@@ -88,7 +88,7 @@
     tipStart: { x: 118, y: TABLE_Y_OLD + 6 },       // first frame only; not on any anchor
     pickTip: { x: HOLD.x, y: POT_Y - 2 },       // tips while winding
     liftStart: { x: HOLD.x + 4, y: POT_Y - 6 }, // bundle as it leaves the soup
-    fingerLift: 8,                              // bundle sits this far above the finger
+    downLimit: 4,                               // travel below the hold point
     dragMargin: 6,                              // bundle stays this far inside the canvas
     openPad: 22,                                // mouth opens within mouth.r + this
     // Steam spawned over the soup (pot rim inner part).
@@ -112,6 +112,7 @@
     sticks: {
       // Held: [tip dx, end dx, end dy] for each stick, ends trail to the lower right.
       held: [[-1, 56, 130], [1, 66, 126]],
+      fan: [20, 160],
       // Laid on the table right of the pot: [x0, y0, x1, y1].
       laid: [[151, 260, 170, 307], [156, 258, 175, 305]]
     },
@@ -544,6 +545,18 @@
     var tx = o.x, ty = o.y, laidDown = o.laidDown, S = LAYOUT.sticks, c = PAL.chopstick;
     for (var i = 0; i < 2; i++) {
       var h = S.held[i], ex = tx + h[1], ey = ty + h[2];
+      if (o.back) {
+        // Keep the first shaft under the finger, with the second just beside it.
+        var dx = h[1] - h[0], dy = h[2], length = Math.hypot(dx, dy);
+        var angle = Math.atan2(o.back.y - ty, o.back.x - tx);
+        if (angle < -Math.PI / 2) angle += 2 * Math.PI;
+        var rad = Math.PI / 180;
+        angle = clamp(angle, S.fan[0] * rad, S.fan[1] * rad);
+        var rest = Math.atan2(dy, dx);
+        angle = lerp(rest, angle, o.back.weight === undefined ? 1 : o.back.weight);
+        ex = tx + h[0] + length * Math.cos(angle);
+        ey = ty + length * Math.sin(angle);
+      }
       if (laidDown) {
         var l = S.laid[i];
         p.line(lerp(tx + h[0], l[0], laidDown), lerp(ty, l[1], laidDown),

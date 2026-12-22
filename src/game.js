@@ -10,9 +10,33 @@
   var PARAMS = M.PARAMS;
   var GOAL = { pass: 8, best: 12 };                        // points out of 15
   var TOP_SCORE = PARAMS.bites * PARAMS.points.good;
-  var REVEAL_BEAT = 0.35;
+  // Scene times in seconds. Springs use stiffness and damping, in art pixels.
+  const MOTION = {
+    grip: 0.10, release: 0.15, trail: 0.15, guard: 0.20,
+    tipRate: 14, twirlRate: 10, loosenHz: 2.5, keyDecay: 4.5,
+    lift: { k: 160, d: 11, vy: -200 }, hold: { k: 520, d: 36 },
+    return: { k: 160, d: 14 }, sway: { k: 90, d: 6 },
+    maxStep: 10.5, idle: { x: 1.7, y: 2.3, amount: 0.8 },
+    fall: 260, splash: 300, splashTime: 0.25,
+    potLife: [1, 1.8], surfaceLife: [0.8, 1.5], coreLife: [1, 1.7],
+    card: 0.35, next: 0.7, reaction: 0.35, burst: 0.55,
+    shake: 0.3, extraShake: 0.2, startled: 0.08, flood: 0.12,
+    chew: 0.42, chewEnd: 1.4, chewAgain: 0.65, setDown: 0.4,
+    slowLay: 0.2, fastLay: 0.1, potSlide: 0.18,
+    open: 0.14, bulge: 0.15, gulp: 0.12, nod: 0.36,
+    pant: 0.2, pantEnd: 0.6, pantOpen: 0.13
+  };
   var Art = window.RamenArt, PAL = Art.PAL, L = Art.LAYOUT, parts = Art.parts;
-  var UI = PAL.ui, W = L.W, H = L.H;
+  var UI = { ...PAL.ui, 'text-2': PAL.ui.secondary }, W = L.W, H = L.H;
+  // Text, sign and cell paint all describe the same bite. The score has its own palette.
+  const TONE = {
+    burn: { ink: 'hot', sign: 'flame', fill: 'hot-fill', gain: 1, mark: 'text' },
+    good: { ink: 'primary', sign: 'sweat', gain: 1 },
+    ok:   { ink: 'text', gain: 2 / 3 },
+    cool: { ink: 'cool', fill: 'cool-fill', gain: 1 / 3 },
+    cold: { ink: 'cool', sign: 'snow', gain: 0, mark: 'cool', line: true },
+    lost: { ink: 'text-2', sign: 'dash', gain: 0, mark: 'text-2' }
+  };
   // Boss size (Art.figure). Everything tied to his face follows it on the stage: the mouth
   // anchor, the hold point (the hold-to-mouth distance stays as drawn), the blow zone top,
   // the reaction bits. Result portraits use their own pixel grid.
@@ -65,12 +89,12 @@
     t: 0,
     bundle: { x: HOLD.x, y: POT_Y, vx: 0, vy: 0 },
     sway: { x: 0, v: 0, cycle: 0 },
-    pickId: null, dragId: null, dragX: 0, dragY: 0, dragClientX: 0, prevClientX: 0, dragActive: false,
-    dragSince: 0, dragTrail: [], keySince: 0,
+    fingers: new Map(), pickId: null, autoLift: false, finishId: null, guardUntil: 0,
+    dragId: null, dragActive: false, dragX: 0, dragY: 0, prevX: 0, grip: null,
+    dragSince: 0, dragTrail: [], keySince: 0, back: null, lifting: false,
     blowIds: {}, blowCount: 0, space: false, kbDown: false, kbShake: 0,
     kbLastDir: 0,
     shakeSm: 0,
-    wasHolding: false,
     tipX: L.tipStart.x, tipY: L.tipStart.y,
     twirlA: 0,
     res: null, revealT: 0, cardShown: false,
@@ -79,8 +103,7 @@
     particles: [], falls: [], splashes: [], tableBits: [],
     acc: { surf: 0, inner: 0, pot: 0, drop: 0 },
     dropAcc: 0, dropSide: 1,
-    paused: false,
-    stageW: 360
+    paused: false
   };
   var resultShare = null;
 
@@ -88,14 +111,15 @@
 
   const SOUND_GAIN = {
     wind: 0.537, blow: 0.232, lift: 2.282, shake: 2.242, eat: 1.673, drop: 5.086,
-    hot4: 1.877, hot3: 7.488, hot2: 9.09, hot1: 76.038, perfect: 2.35, good: 11.478, cool1: 17.181,
-    cool2: 12.512, cool3: 3.043, cool4: 2.623, core: 1.075, card: 0.778, again: 0.62
+    hot4: 1.877, hot3: 7.488, hot2: 9.09, good: 11.478, cool1: 17.181,
+    cool2: 12.512, cool3: 3.043, cool4: 2.623, core: 1.075, card: 0.778, again: 0.62,
+    empty: 3, point: 1.3, pass: 1.3, fail: 1.7
   };
   const SOUND_GROUPS = {
-    ctrl: ['lift', 'shake', 'eat', 'drop'],
+    ctrl: ['lift', 'shake', 'eat', 'drop', 'empty'],
     loop: ['wind', 'blow'],
-    react: ['hot4', 'hot3', 'hot2', 'hot1', 'perfect', 'good', 'cool1', 'cool2', 'cool3', 'cool4', 'core'],
-    ui: ['card', 'again']
+    react: ['hot4', 'hot3', 'hot2', 'good', 'cool1', 'cool2', 'cool3', 'cool4', 'core'],
+    ui: ['card', 'again', 'point', 'pass', 'fail']
   };
   const SOUND_GROUP = Object.fromEntries(Object.entries(SOUND_GROUPS).flatMap(
     ([group, names]) => names.map(name => [name, group])
@@ -139,7 +163,7 @@
   }
 
   // Selected takes from sound/board.html.
-  function playSound(mix, name, { variation = true, strength = 1, small = false, delay = 0, coreHot = false } = {}) {
+  function playSound(mix, name, { variation = true, strength = 1, small = false, delay = 0, points = 1 } = {}) {
     const { c, buses } = mix;
     const group = SOUND_GROUP[name];
     const loop = group === 'loop';
@@ -260,20 +284,26 @@
       drop: () => { tone('sine', 102, 53, 0.12, 0.3); air(490, 170, 0.08, 0.43, 0, 0.9, 'lowpass'); splash(0.03, 0.4); },
       hot3: () => { syllable('아', 172, 109); syllable('우', 151, 93, 0.16); syllable('아', 138, 81, 0.33, 0.19); },
       hot2: () => { syllable('우', 99, 119); syllable('우', 119, 83, 0.105, 0.19); },
-      hot1: () => { syllable('아', 216, 126); air(2600, 3400, 0.16, 0.03, 0.07, 1.5, 'bandpass', 0.03); blip(410, 185, 0.06, 0, 0.09); },
-      perfect: () => { syllable('우', 75, 123, 0, 0.29); syllable('아', 123, 113, 0.10); syllable('우', 113, 68, 0.20, 0.28); blip(470, 595, 0.15, 0.28, 0.082); },
       good: () => { syllable('우', 99, 122); syllable('우', 122, 101, 0.10, 0.19); },
       cool1: () => { syllable('우', 88, 129); syllable('아', 129, 168, 0.1, 0.15); },
       cool2: () => { syllable('우', 125, 102); syllable('우', 102, 68, 0.11, 0.15); },
       cool3: putDown,
       cool4: () => { putDown(); for (let i = 0; i < 8; i++) syllable(i % 2 ? '아' : '우', 123 - i * 8, 115 - i * 8, i * 0.103, 0.24 - i * 0.022); blip(165, 56, 0.73, 0.08, 0.05); },
-      core: playHot => { if (playHot) scream(); else { blip(155, 84, 0.075); blip(133, 75, 0.075, 0.105); } },
+      core: scream,
+      empty: () => { syllable('우', 168, 78, 0, 0.22); tone('triangle', 315, 105, 0.16, 0.085); },
+      point: () => {
+        for (let i = 0; i < points; i++) {
+          const hz = [523, 659, 784][i];
+          blip(hz, hz * 1.06, 0.075, i * POINT_GAP);
+        }
+      },
+      pass: () => { blip(784, 880, 0.085); blip(1047, 1175, 0.14, 0.10); },
+      fail: () => { blip(330, 247, 0.14); blip(220, 147, 0.21, 0.16); },
       card: () => { blip(392, 392, 0.075); blip(523, 523, 0.075, 0.07); tone('square', 784, 784, 0.15, 0.085, 0.14); },
       again: () => { tone('square', 659, 494, 0.085, 0.1); blip(330, 330, 0.085, 0.08); blip(523, 659, 0.14, 0.16); },
-      room: () => { blip(112, 112, 1, 0, 0.032); tone('square', 56, 56, 1, 0.014); s.wobble(1.3, 0.10); },
       hot4: scream
     };
-    takes[name](coreHot);
+    takes[name]();
 
     if (group === 'react') {
       const gain = buses.loop.gain;
@@ -295,8 +325,9 @@
     }
   }
 
+  const POINT_GAP = 0.09;
   const Snd = {
-    mix: null, on: true, loops: {}, lastDrop: -Infinity,
+    mix: null, on: true, loops: {}, last: {},
     init() {
       try {
         if (!this.mix) {
@@ -311,10 +342,16 @@
       this.on = on;
       if (this.mix) this.mix.master.gain.value = on ? 1 : 0;
     },
-    play(name, options) {
-      (G.soundLog || (G.soundLog = [])).push([Math.round(G.t * 100) / 100, name]);
+    play(name, options = {}) {
+      const when = G.t + (options.delay || 0);
+      if (when - this.last[name] < 0.08 - 1e-9) return;
+      this.last[name] = when;
+      /* TEST-ONLY START */
+      (G.soundLog || (G.soundLog = [])).push([+when.toFixed(4), name, options.points || options.strength || 1]);
       if (G.soundLog.length > 400) G.soundLog.shift();
+      /* TEST-ONLY END */
       if (this.mix) return playSound(this.mix, name, options);
+      if (SOUND_GROUP[name] === 'loop') return () => {};
     },
     loop(name, held) {
       if (held && !this.loops[name]) this.loops[name] = this.play(name);
@@ -322,13 +359,6 @@
         this.loops[name]();
         delete this.loops[name];
       }
-    },
-    drop() {
-      if (!this.mix) return;
-      const now = this.mix.c.currentTime;
-      if (now - this.lastDrop < 0.08) return;
-      this.lastDrop = now;
-      this.play('drop');
     }
   };
 
@@ -344,7 +374,6 @@
       phone.connect(c.destination);
       const mix = createSoundMix(c, true, phone);
       playSound(mix, name, { variation: false });
-      if (name === 'core') playSound(mix, name, { variation: false, delay: 0.55, coreHot: true });
       const frames = (await c.startRendering()).getChannelData(0);
       let peak = 0, squares = 0, count = 0;
       for (const frame of frames) {
@@ -378,9 +407,13 @@
         !$('start').classList.contains('hidden') || !$('result').classList.contains('hidden'));
     }
   }
-  function setScoreChip(score) {
+  function setScore(score, caught) {
+    var number = $('score'), label = $('score-line');
     var text = score + '점';
-    if ($('chip').textContent !== text) $('chip').textContent = text;
+    var line = score < GOAL.pass ? '합격 ' + GOAL.pass + '점'
+      : score >= GOAL.best && !caught ? '최상' : '합격';
+    if (number.textContent !== text) number.textContent = text;
+    if (label.textContent !== line) label.textContent = line;
   }
   function showError(e) {
     try { $('err').textContent = '오류 ' + (e && e.message ? e.message : e); } catch (x) {}
@@ -443,7 +476,13 @@
   var caughtFaces = document.querySelectorAll('#hud .caught');
   var HUD_ICONS = {
     blank: [],
-    cross: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'],
+    flame: ['..o..', '.oo.o', 'ooooo', 'oo.oo', '.ooo.'],
+    snow: ['o.o.o', '.ooo.', 'ooooo', '.ooo.', 'o.o.o'],
+    dash: ['.....', '.....', 'ooooo', '.....', '.....'],
+    flame7: ['...o...', '...oo..', '.o.oo.o', '.oooooo', 'ooooooo', 'ooo.ooo', '.oo.oo.'],
+    sweat7: ['...o...', '...o...', '..ooo..', '..ooo..', '.ooooo.', '.o.ooo.', '..ooo..'],
+    snow7: ['o..o..o', '.o.o.o.', '..ooo..', 'ooooooo', '..ooo..', '.o.o.o.', 'o..o..o'],
+    dash7: ['.......', '.......', '.......', '.ooooo.', '.......', '.......', '.......'],
     face: [
       '...###...', '.##ooo##.', '.#ooooo#.', '#ooooooo#', '#o#ooo#o#',
       '#ooooooo#', '#o#####o#', '.#oomoo#.', '..#####..'
@@ -461,7 +500,7 @@
     canvas.dataset.icon = key;
     var pen = canvas.getContext('2d');
     pen.clearRect(0, 0, canvas.width, canvas.height);
-    var palette = { '#': icon === 'cross' ? color : UI.panel, o: color, m: UI['hot-fill'] };
+    var palette = { '#': UI.panel, o: color, m: UI['hot-fill'] };
     HUD_ICONS[icon].forEach(function (row, y) {
       for (var x = 0; x < row.length; x++) {
         if (row[x] === '.') continue;
@@ -471,16 +510,24 @@
     });
   }
 
+  function paintVerdict(box, icon, verdict) {
+    var tone = TONE[verdict];
+    box.style.color = UI[tone ? tone.ink : 'text-2'];
+    drawHudIcon(icon, tone && tone.sign ? tone.sign + '7' : 'blank', box.style.color);
+  }
+
   function updateBiteCells(b, caught) {
     biteCells.forEach(function (cell, i) {
       var bite = b.bites[i];
-      var burn = !!bite && bite.verdict === 'burn';
-      var gain = bite ? Math.round(100 * bite.points / PARAMS.points.good) : 0;
+      var tone = bite && TONE[bite.verdict];
       var current = !b.done && i === b.biteIndex;
       var cls = 'bite' + (bite ? ' eaten v-' + bite.verdict : current ? ' current' : '');
-      if (cell.className !== cls) cell.className = cls;
-      cell.style.setProperty('--gain', gain + '%');
-      drawHudIcon(cell, burn ? 'cross' : 'blank', UI.hot);
+      if (cell.className === cls) return;
+      cell.className = cls;
+      cell.style.setProperty('--gain', (tone ? tone.gain * 100 : 0) + '%');
+      cell.style.setProperty('--gain-color', tone ? UI[tone.fill || tone.ink] : 'transparent');
+      cell.style.borderBottomColor = tone && tone.line ? UI[tone.ink] : '';
+      drawHudIcon(cell, tone && tone.mark ? tone.sign : 'blank', tone && UI[tone.mark]);
     });
     caughtFaces.forEach(function (face, j) {
       var used = j < caught;
@@ -508,7 +555,7 @@
     var count = n + '/' + PARAMS.bites + '입 · ' + b.score + '점 · 합격 ' + GOAL.pass + '점';
     if (hud.getAttribute('aria-label') !== count) hud.setAttribute('aria-label', count);
 
-    setScoreChip(b.score);
+    setScore(b.score, caught);
     updateBiteCells(b, caught);
     hud.classList.toggle('chewing', waiting);
     hud.classList.toggle('revealed', b.phase === 'reveal');
@@ -526,7 +573,7 @@
         (b.done ? '눌러서 결과' : '눌러서 다음 입');
     } else if (G.bowlsDone === 0) {
       if (G.phase === 'pick') hint = '냄비 누르면 면 말기 → 떼면 들기';
-      else if (G.phase === 'hold') hint = '꾹 = 흔들어 풀기 · 후 = 식히기 · 입으로 = 먹기';
+      else if (G.phase === 'hold') hint = '젓가락 꾹 = 풀기 · 후 = 식히기 · 위로 끌기 = 먹기';
     }
     var hintEl = $('hint');
     if (hintEl.textContent !== hint) {
@@ -562,9 +609,12 @@
   function resetVisuals() {
     G.bundle.x = HOLD.x; G.bundle.y = POT_Y; G.bundle.vx = 0; G.bundle.vy = 0;
     G.sway.x = 0; G.sway.v = 0;
-    G.pickId = null; G.autoLift = false; G.dragId = null; G.dragActive = false;
+    G.fingers.clear(); G.grip = G.back = null; G.guardUntil = 0;
+    G.pickId = G.finishId = G.dragId = null; G.autoLift = G.dragActive = false;
     G.blowIds = {}; G.blowCount = 0;
-    G.space = false; G.kbDown = false; G.kbLastDir = 0; G.wasHolding = false;
+    G.space = false; G.kbDown = false; G.kbLastDir = 0;
+    G.cardShown = false;
+    Snd.loop('blow', false); Snd.loop('wind', false);
     G.shakeSm = 0; G.kbShake = 0;
     G.faceMode = 'idle'; G.res = null; G.preview = null; G.shakeT = 0;
     G.particles = []; G.falls = []; G.splashes = [];
@@ -580,6 +630,7 @@
     writeHash(seed);
     resetVisuals();
     G.tableBits = [];
+    $('chip').classList.remove('crossed');
     show('result', false);
     if (skipStart) {
       show('start', false);
@@ -601,7 +652,8 @@
   function beginPick() {
     M.startPick(G.bowl);
     G.phase = 'pick';
-    G.kbDown = false;
+    G.kbDown = G.autoLift = G.cardShown = false;
+    G.pickId = G.finishId = null;
     G.faceMode = 'idle';
     G.bundle.x = HOLD.x; G.bundle.y = POT_Y; G.bundle.vx = G.bundle.vy = 0;
     G.sway.x = G.sway.v = 0;
@@ -612,26 +664,36 @@
   function setBlowEnabled(on) {
     var b = $('blow');
     b.disabled = !on;
-    if (!on) { b.classList.remove('on'); G.blowIds = {}; G.blowCount = 0; }
+    if (!on) {
+      b.classList.remove('on', 'empty');
+      G.blowIds = {}; G.blowCount = 0; G.space = false;
+      G.bowl.lock = G.bowl.blowingNow = false; G.bowl.blowPower = 0;
+      Snd.loop('blow', false);
+    }
   }
 
-  function doLift() {
+  function doLift(id = null) {
     var b = G.bowl;
-    G.pickId = null;
-    if (b.aTarget <= 0) return;
-    // One bite has one size: after a short press the twirl finishes, then lifts.
-    G.autoLift = b.aTarget < Math.min(b.R, PARAMS.biteSize) - 1e-6;
-    if (G.autoLift) return;
+    // A tap can finish before the first simulation frame. Wind the full seeded bite.
+    if (b.aTarget < b.size) {
+      G.autoLift = true;
+      G.finishId = id;
+      return;
+    }
+    G.autoLift = false;
+    G.pickId = G.finishId = null;
     M.liftBite(b);
     Snd.loop('wind', false);
     Snd.play('lift');
     G.phase = 'hold';
-    G.bundle.x = L.liftStart.x; G.bundle.y = L.liftStart.y; G.bundle.vx = 0; G.bundle.vy = -200;
+    G.lifting = true;
+    G.bundle.x = L.liftStart.x; G.bundle.y = L.liftStart.y; G.bundle.vx = 0; G.bundle.vy = MOTION.lift.vy;
     G.sway.x = 0; G.sway.v = 0; G.sway.cycle = 0;
     G.shakeSm = 0; G.kbShake = 0;
-    G.dragId = null; G.dragActive = false;
+    G.dragId = G.grip = G.back = null; G.dragActive = false;
     G.dropAcc = 0;
     G.swingDir = 0; G.swingTravel = 0; G.swingPeak = 0; G.lastShakeT = -1;
+    if (G.fingers.size) startGrip(G.fingers.keys().next().value, HOLD);
     setBlowEnabled(true);
     updateHud();
   }
@@ -652,60 +714,62 @@
     G.res = res;
     G.phase = 'reveal';
     G.revealT = 0; G.cardShown = false;
-    G.dragId = null; G.dragActive = false; G.kbDown = false;
+    G.fingers.clear();
+    G.dragId = G.grip = G.back = null; G.dragActive = G.kbDown = false;
     G.faceMode = 'chew';
     setBlowEnabled(false);
-    Snd.loop('blow', false);
     Snd.play('eat');
-    if (G.fx.coreHot) Snd.play('core');
     updateHud();
   }
 
   function biteFaceFx(res) {
     var coreHot = res.cause.indexOf('속이 덜 식음') === 0;
-    var reactionAt = coreHot ? 0.55 : 0.35;
+    var reactionAt = coreHot ? MOTION.burst : MOTION.reaction;
     return {
+      // Absolute amount eaten relative to an average bite, including any spilled strands.
       k: clamp(res.a / PARAMS.biteSize, 0.4, 1.4),
       coreHot: coreHot, reactionAt: reactionAt,
-      cardAt: reactionAt + REVEAL_BEAT, nextAt: reactionAt + 2 * REVEAL_BEAT
+      cardAt: MOTION.card, nextAt: MOTION.next
     };
   }
 
   // Tell him where the next higher score starts, or where the burn line is.
   function nextStepText(verdict) {
-    if (verdict === 'lost') return '절반 넘게 떨어지면 0점';
+    if (verdict === 'lost') return '절반 넘게 흘리면 0점';
     if (verdict === 'cold') return PARAMS.coolFrom + '°C부터 1점';
     if (verdict === 'cool') return PARAMS.okFrom + '°C부터 2점';
     if (verdict === 'ok') return PARAMS.lo + '°C부터 3점';
     return PARAMS.burnFrom + '°C부터 앗 뜨거';
   }
 
-  function showCard() {
+  function showCard(restore = false) {
     var r = G.res, b = G.bowl;
     G.cardShown = true;
-    var cls = 'v-' + r.verdict;
-    var t = $('c-temp');
-    t.textContent = Math.round(r.P) + '°C';
-    t.className = cls;
-    var v = $('c-verdict');
-    v.textContent = r.verdictText + (r.verdict === 'burn' ? ' · 들킴' : '');
-    v.className = cls;
+    paintVerdict($('card'), $('c-sign'), r.verdict);
+    $('c-temp').textContent = Math.round(r.P) + '°C';
+    $('c-verdict').textContent = r.verdictText + (r.verdict === 'burn' ? ' · 들킴' : '');
     var coreGap = Math.round(r.C) - Math.round(r.S) >= 8;
     $('c-sc').textContent = coreGap ? '겉 ' + Math.round(r.S) + '° · 속 ' + Math.round(r.C) + '°' : '';
-    $('c-amt').className = cls;
     $('c-amt').textContent = r.points ? '+' + r.points + '점' : '0점';
     $('c-cause').textContent = r.cause || nextStepText(r.verdict);
     show('card', true);
     updateHud();
+    if (!restore && r.points) {
+      Snd.play('point', { points: r.points });
+      if (!G.preview && b.score >= GOAL.pass && b.score - r.points < GOAL.pass) {
+        $('chip').classList.add('crossed');
+        Snd.play('pass', { delay: r.points * POINT_GAP + 0.02 });
+      }
+    }
   }
 
   function startReaction() {
     var r = G.res;
     // Timed mouth puffs are drawn separately from the continuous steam.
     G.faceMode = 'reaction';
-    Snd.play(G.fx.coreHot ? 'core' : r.step, { coreHot: G.fx.coreHot });
+    Snd.play(G.fx.coreHot ? 'core' : r.step);
     if (r.verdict === 'burn') {
-      if (r.step === 'hot4' && !reduceMotion) G.fx.shakeDuration = 0.3 + 0.2 * G.fx.intensity;
+      if (r.step === 'hot4' && !reduceMotion) G.fx.shakeDuration = MOTION.shake + MOTION.extraShake * G.fx.intensity;
       try { if (navigator.vibrate) navigator.vibrate([30, 40, 60]); } catch (e) {}
     }
   }
@@ -713,6 +777,7 @@
   function advanceReveal() {
     if (G.phase !== 'reveal' || !G.cardShown || G.revealT + 1e-9 < G.fx.nextAt) return;
     show('card', false);
+    G.guardUntil = G.t + MOTION.guard;
     G.shakeT = 0;
     cv.style.translate = '';
     if (G.preview) {
@@ -720,7 +785,7 @@
       G.preview = null;
       if (G.phase === 'reveal') {
         // Restore the actual bite without replaying its sound or vibration.
-        if (G.cardShown) showCard();
+        if (G.cardShown) showCard(true);
         return;
       }
       show('start', G.phase === 'start');
@@ -747,16 +812,18 @@
     }
     resetShare();
     resultShare = { seed: G.seed, score: b.score };
-    var grade = resultGrade(b);
+    var [grade, reason] = resultGrade(b).split(' · ');
     $('r-grade').textContent = grade;
-    $('r-grade').classList.toggle('failed', grade.startsWith('실패'));
-    $('r-score').textContent = b.score + ' / ' + TOP_SCORE + '점';
-    $('r-goal').textContent = '합격 ' + GOAL.pass + '점 · 최상 ' + GOAL.best + '점';
+    $('r-grade').classList.toggle('failed', !!reason);
+    $('r-reason').textContent = reason || '';
+    $('r-value').textContent = b.score + '점';
+    $('r-max').textContent = '/ ' + TOP_SCORE + '점';
+    $('r-goal').textContent = '합격 ' + GOAL.pass + '점 · 최상 ' + GOAL.best + '점, 들킴 없이';
     $('r-story').textContent = resultStory(b);
     $('r-previous').textContent = prev === undefined ? '' : '지난 기록 ' + prev + '점';
     renderBites(b.bites);
     show('result', true);
-    if (!preview) Snd.play('card');
+    if (!preview) Snd.play(reason ? 'fail' : 'card');
     updateHud();
   }
 
@@ -769,6 +836,7 @@
       if (!slots[i]) $('r-previous').before(template.cloneNode(true));
       var slot = slots[i], bite = bites[i];
       slot.className = 'r-bite' + (bite ? ' v-' + bite.verdict : '');
+      paintVerdict(slot, slot.querySelector('.r-sign'), bite && bite.verdict);
       slot.querySelector('.r-temp').textContent = bite ? Math.round(bite.P) + '°' : '-';
       slot.querySelector('.r-points').textContent = bite ? bite.points + '점' : '';
 
@@ -840,68 +908,112 @@
   function holdingPick() { return G.pickId !== null || G.kbDown; }
 
   function cancelPick() {
-    G.pickId = null; G.kbDown = false; G.wasHolding = false;
     beginPick();
     Snd.loop('wind', false);
   }
 
   function clearInput() {
-    if (G.phase === 'pick' && holdingPick()) cancelPick();
-    G.pickId = null; G.autoLift = false; G.dragId = null; G.dragActive = false;
+    G.fingers.clear();
+    if (G.phase === 'pick' && (holdingPick() || G.autoLift)) cancelPick();
+    if (G.dragActive) releaseGrip();
     G.blowIds = {}; G.blowCount = 0; G.space = false; G.kbDown = false;
     G.kbShake = 0; G.kbLastDir = 0;
+    G.bowl.blowingNow = false; G.bowl.blowPower = 0;
+    $('blow').classList.remove('on');
     Snd.loop('blow', false); Snd.loop('wind', false);
   }
 
+  function pause() {
+    G.paused = true;
+    clearInput();
+  }
+  function resume() {
+    if (G.paused && !document.hidden) {
+      lastT = performance.now();
+      G.paused = false;
+    }
+  }
+
+  // Retain client coordinates for all stage fingers, including a waiting second grip.
+  function startGrip(id, origin) {
+    var p = toCanvas(G.fingers.get(id));
+    G.dragId = id; G.dragActive = true;
+    G.grip = { x: origin.x, y: origin.y, lastX: origin.x, lastY: origin.y, start: p, rebase: false };
+    G.dragX = G.prevX = origin.x; G.dragY = origin.y;
+    G.dragSince = G.t; G.dragTrail = [{ t: G.t, y: G.dragY }];
+    G.swingDir = G.swingTravel = G.swingPeak = 0;
+    G.back = { x: p.x, y: p.y, weight: G.back ? G.back.weight : 0 };
+  }
+
+  function moveGrip(e) {
+    var g = G.grip;
+    if (g.rebase) {
+      // Rotation can change client coordinates as well as the CSS scale.
+      startGrip(G.dragId, { x: G.dragX, y: G.dragY });
+      return;
+    }
+    var p = toCanvas(e);
+    G.back.x = p.x; G.back.y = p.y;
+    G.dragX = clamp(g.x + p.x - g.start.x, L.dragMargin, W - L.dragMargin);
+    G.dragY = clamp(g.y + p.y - g.start.y, L.dragMargin, HOLD.y + L.downLimit);
+  }
+
+  function releaseGrip() {
+    G.dragId = G.grip = null; G.dragActive = false;
+    G.dragTrail = [];
+  }
+
   function stagePointerDown(e) {
-    Snd.init();
     if (e.target.closest && e.target.closest('button')) return;
+    Snd.init();
     if (G.phase === 'reveal') { advanceReveal(); return; }
+    if (G.t + 1e-9 < G.guardUntil || (G.phase !== 'pick' && G.phase !== 'hold')) return;
+    G.fingers.set(e.pointerId, e);
+    try { stage.setPointerCapture(e.pointerId); } catch (x) {}
     if (G.phase === 'pick') {
-      if (G.pickId === null) {
-        G.pickId = e.pointerId;
-        try { stage.setPointerCapture(e.pointerId); } catch (x) {}
-      }
-    } else if (G.phase === 'hold') {
-      if (G.dragId === null) {
-        G.dragId = e.pointerId; G.dragActive = true;
-        G.swingDir = 0; G.swingTravel = 0; G.swingPeak = 0;
-        var p = toCanvas(e);
-        G.dragX = p.x; G.dragY = p.y - L.fingerLift;
-        G.dragClientX = G.prevClientX = e.clientX;
-        G.dragSince = G.t;
-        G.dragTrail = [{ t: G.t, y: G.dragY }];
-        try { stage.setPointerCapture(e.pointerId); } catch (x) {}
-      }
+      if (G.pickId === null) G.pickId = e.pointerId;
+    } else if (!G.dragActive) {
+      startGrip(e.pointerId, G.lifting ? HOLD : G.bundle);
     }
     e.preventDefault();
   }
+
   function stagePointerMove(e) {
-    if (e.pointerId === G.dragId) {
-      var p = toCanvas(e);
-      G.dragX = p.x; G.dragY = p.y - L.fingerLift;
-      G.dragClientX = e.clientX;
-    }
+    if (!G.fingers.has(e.pointerId)) return;
+    G.fingers.set(e.pointerId, e);
+    if (e.pointerId === G.dragId) moveGrip(e);
   }
+
   function stagePointerUp(e) {
-    if (e.pointerId === G.pickId) {
-      G.pickId = null;
-      if (G.phase === 'pick') {
-        if (e.type === 'pointercancel') cancelPick();
-        else if (!G.kbDown) doLift();
+    var id = e.pointerId, cancelled = e.type !== 'pointerup';
+    // A normal up also produces lostpointercapture. Only cancel an outstanding grip.
+    if (!G.fingers.has(id)) {
+      if (e.type === 'pointercancel' && G.autoLift && id === G.finishId && !holdingPick()) cancelPick();
+      return;
+    }
+    if (!cancelled) stagePointerMove(e);
+    G.fingers.delete(id);
+    var next = G.fingers.size ? G.fingers.keys().next().value : null;
+    if (id === G.pickId) {
+      G.pickId = next;
+      if (!holdingPick()) {
+        if (cancelled) cancelPick();
+        else doLift(id);
+      }
+    } else if (id === G.dragId) {
+      if (next !== null) startGrip(next, { x: G.dragX, y: G.dragY });
+      else {
+        var eat = !cancelled && inMouthZone();
+        releaseGrip();
+        if (eat) eatNow();
       }
     }
-    if (e.pointerId === G.dragId) {
-      var p = toCanvas(e);
-      if (e.type !== 'pointercancel') { G.dragX = p.x; G.dragY = p.y - L.fingerLift; }
-      G.dragId = null; G.dragActive = false;
-      if (G.phase === 'hold' && e.type !== 'pointercancel' && inMouthZone()) eatNow();
-    }
   }
+
   function inMouthZone() {
-    var d1 = Math.hypot(G.dragX - MOUTH.x, G.dragY - MOUTH.y);
-    var d2 = Math.hypot(G.bundle.x - MOUTH.x, G.bundle.y - MOUTH.y);
-    return Math.min(d1, d2) <= MOUTH.r;
+    // The mouth radius alone also admits short upward slips.
+    return G.dragActive && HOLD.y - G.dragY >= 0.6 * (HOLD.y - MOUTH.y) &&
+      Math.hypot(G.dragX - MOUTH.x, G.dragY - MOUTH.y) <= MOUTH.r;
   }
 
   function blowDown(e) {
@@ -932,7 +1044,8 @@
     if (k === ' ' || k === 'Spacebar') {
       e.preventDefault();
       if (G.phase === 'reveal') { if (!e.repeat) advanceReveal(); return; }
-      G.space = true; return;
+      if (!e.repeat && G.phase === 'hold') G.space = true;
+      return;
     }
     if (G.phase === 'reveal') {
       if (k === 'Enter') { e.preventDefault(); if (!e.repeat) advanceReveal(); }
@@ -968,7 +1081,7 @@
   }
 
   function startFromScreen() {
-    Snd.init();
+    Snd.init(); Snd.play('again');
     show('start', false);
     beginPick();
   }
@@ -982,7 +1095,7 @@
     A.pot += 26 * potHeat * dt;
     while (A.pot >= 1) {
       A.pot -= 1;
-      spawn({ x: rnd(L.potSteam.x0, L.potSteam.x1), y: rnd(L.potSteam.y0, L.potSteam.y1), vx: rnd(-3, 3), vy: rnd(-12, -22), life: 0, max: rnd(1.0, 1.8),
+      spawn({ x: rnd(L.potSteam.x0, L.potSteam.x1), y: rnd(L.potSteam.y0, L.potSteam.y1), vx: rnd(-3, 3), vy: rnd(-12, -22), life: 0, max: rnd(...MOTION.potLife),
         size: Math.random() < 0.4 ? 2 : 1, a: 0.28 * potHeat + 0.05, k: 'pot' });
     }
     if (G.phase === 'hold') {
@@ -993,13 +1106,13 @@
       while (A.surf >= 1) {
         A.surf -= 1;
         spawn({ x: bx + rnd(-half, half), y: by + rnd(4, 30 + b.a * 90), vx: rnd(-4, 4), vy: rnd(-14, -26), life: 0,
-          max: rnd(0.8, 1.5), size: heat > 0.65 ? (Math.random() < 0.5 ? 4 : 3) : (heat > 0.3 ? 3 : 2),
+          max: rnd(...MOTION.surfaceLife), size: heat > 0.65 ? (Math.random() < 0.5 ? 4 : 3) : (heat > 0.3 ? 3 : 2),
           a: 0.18 + 0.6 * heat, k: 'surf' });
       }
       A.inner += rates.inner.rate * dt;
       while (A.inner >= 1) {
         A.inner -= 1;
-        spawn({ x: bx + rnd(-1, 1), y: by + rnd(0, 6), vx: 0, vy: rnd(-26, -38), life: 0, max: rnd(1.0, 1.7),
+        spawn({ x: bx + rnd(-1, 1), y: by + rnd(0, 6), vx: 0, vy: rnd(-26, -38), life: 0, max: rnd(...MOTION.coreLife),
           size: 1, a: 0.85, k: 'inner', ph: rnd(0, 6.28) });
       }
     }
@@ -1032,7 +1145,7 @@
     var F = L.fall, edge = side > 0 ? F.right : F.left;
     if (Math.random() < 0.25) { tx = rnd(F.front.x0, F.front.x1); ty = rnd(F.front.y0, F.front.y1); }
     else { tx = rnd(edge.x0, edge.x1); ty = rnd(F.side.y0, F.side.y1); }
-    var g = 260, vy = rnd(-60, -30);
+    var g = MOTION.fall, vy = rnd(-60, -30);
     var T = (-vy + Math.sqrt(vy * vy + 2 * g * Math.max(10, ty - y))) / g;
     return { x: x, y: y, vx: (tx - x) / T, vy: vy, ty: ty, len: 5 };
   }
@@ -1041,12 +1154,12 @@
     var out = [];
     for (var i = 0; i < G.falls.length; i++) {
       var f = G.falls[i];
-      f.vy += 260 * dt; f.y += f.vy * dt; f.x += f.vx * dt;
+      f.vy += MOTION.fall * dt; f.y += f.vy * dt; f.x += f.vx * dt;
       if (f.vy > 0 && f.y >= f.ty) {
-        Snd.drop();
+        Snd.play('drop');
         if (G.tableBits.length < 160) G.tableBits.push({ x: Math.round(f.x), y: Math.round(f.ty), len: 3 + Math.floor(Math.random() * 4) });
         for (var j = 0; j < 2; j++) {
-          G.splashes.push({ x: f.x, y: f.ty, vx: rnd(-14, 14), vy: rnd(-25, -45), life: 0, max: 0.25, col: PAL.soup.base });
+          G.splashes.push({ x: f.x, y: f.ty, vx: rnd(-14, 14), vy: rnd(-25, -45), life: 0, max: MOTION.splashTime, col: PAL.soup.base });
         }
       } else out.push(f);
     }
@@ -1055,7 +1168,7 @@
     for (var k = 0; k < G.splashes.length; k++) {
       var s = G.splashes[k];
       s.life += dt; if (s.life >= s.max) continue;
-      s.vy += 300 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      s.vy += MOTION.splash * dt; s.x += s.vx * dt; s.y += s.vy * dt;
       so.push(s);
     }
     G.splashes = so;
@@ -1063,7 +1176,7 @@
 
   // ------------------------------------------------------------------ hold input
   function wantsLoosen() {
-    var since = G.t - 0.15;
+    var since = G.t - MOTION.trail;
     if (G.dragActive) {
       // A rolling window in art pixels ignores hand jitter, but stops on the way to the mouth.
       var trail = G.dragTrail;
@@ -1096,11 +1209,53 @@
     var sw = G.sway;
     if (!pressed || manual > auto) { sw.cycle = 0; return 0; }
     var prev = sw.cycle;
-    sw.cycle = (prev + dt * 2.5) % 1;
+    sw.cycle = (prev + dt * MOTION.loosenHz) % 1;
     var power = clamp((auto - 0.35) / 0.7, 0, 1);
-    if (prev < 0.25 && sw.cycle >= 0.25) Snd.play('shake', { strength: 0.08 + 0.18 * power });
+    if ((prev < 0.25 && sw.cycle >= 0.25) || (prev < 0.75 && sw.cycle >= 0.75)) {
+      Snd.play('shake', { strength: 0.08 + 0.18 * power });
+    }
     // Drive the same spring as a drag. Its inertia eases the sticks back on release.
     return Math.sin(sw.cycle * 2 * Math.PI) * (reduceMotion ? 1 : 1.25 + 6.75 * power);
+  }
+
+  function moveBundle(dt, swing) {
+    var bd = G.bundle, sw = G.sway, idle = MOTION.idle;
+    var held = G.dragActive || G.kbDown;
+    var spring = held ? MOTION.hold : G.lifting ? MOTION.lift : MOTION.return;
+    var tx = held ? clamp((G.dragActive ? G.dragX : HOLD.x) + swing, L.dragMargin, W - L.dragMargin)
+      : HOLD.x + Math.sin(G.t * idle.x) * idle.amount;
+    var ty = G.dragActive ? G.dragY : held ? HOLD.y : HOLD.y + Math.sin(G.t * idle.y) * idle.amount;
+    var x = bd.x, y = bd.y;
+    // Apply normal finger travel one-for-one. The spring handles the lift, swing and return.
+    if (G.dragActive) {
+      var g = G.grip;
+      bd.x += G.dragX - g.lastX;
+      bd.y += G.dragY - g.lastY;
+      g.lastX = G.dragX; g.lastY = G.dragY;
+    }
+    // Substep slow frames. Leave room for rounding both ends on the pixel grid.
+    var count = Math.ceil(dt * 60), h = dt / count;
+    for (var i = 0; i < count; i++) {
+      var ax = spring.k * (tx - bd.x) - spring.d * bd.vx;
+      var ay = spring.k * (ty - bd.y) - spring.d * bd.vy;
+      bd.vx += ax * h; bd.vy += ay * h;
+      bd.x += bd.vx * h; bd.y += bd.vy * h;
+      sw.v -= (MOTION.sway.k * sw.x + MOTION.sway.d * sw.v + ax * 0.05) * h;
+      sw.x = clamp(sw.x + sw.v * h, -16, 16);
+    }
+    var step = Math.hypot(bd.x - x, bd.y - y);
+    if (step > MOTION.maxStep) {
+      bd.x = lerp(x, bd.x, MOTION.maxStep / step);
+      bd.y = lerp(y, bd.y, MOTION.maxStep / step);
+    }
+    if (G.lifting && bd.y <= HOLD.y + 1) G.lifting = false;
+    bd.x = clamp(bd.x, L.dragMargin, W - L.dragMargin);
+    bd.y = clamp(bd.y, L.dragMargin, G.lifting ? L.liftStart.y : HOLD.y + L.downLimit);
+    if (G.back) {
+      var rate = G.dragActive ? 1 / MOTION.grip : -1 / MOTION.release;
+      G.back.weight = clamp(G.back.weight + dt * rate, 0, 1);
+      if (!G.dragActive && G.back.weight < 1e-9) G.back = null;
+    }
   }
 
   // ------------------------------------------------------------------ update
@@ -1113,13 +1268,12 @@
     if (G.phase === 'pick') {
       var holding = holdingPick() || G.autoLift;
       M.updatePick(b, dt, holding);
-      Snd.loop('wind', holding && b.aTarget > 0.001);
-      if (G.autoLift && b.aTarget >= Math.min(b.R, PARAMS.biteSize) - 1e-6) { doLift(); return; }
+      Snd.loop('wind', holding);
+      if (G.autoLift && b.aTarget >= b.size) { doLift(); return; }
       var tgt = holding ? L.pickTip : L.rest;
-      G.tipX = lerp(G.tipX, tgt.x, 1 - Math.exp(-dt * 14));
-      G.tipY = lerp(G.tipY, tgt.y, 1 - Math.exp(-dt * 14));
-      if (holding) G.twirlA += dt * 10;
-      G.wasHolding = holding;
+      G.tipX = lerp(G.tipX, tgt.x, 1 - Math.exp(-dt * MOTION.tipRate));
+      G.tipY = lerp(G.tipY, tgt.y, 1 - Math.exp(-dt * MOTION.tipRate));
+      if (holding) G.twirlA += dt * MOTION.twirlRate;
     } else {
       Snd.loop('wind', false);
     }
@@ -1129,11 +1283,11 @@
       // shake intensity from pointer speed
       var raw = 0;
       if (G.dragActive) {
-        var dxc = G.dragClientX - G.prevClientX;
+        // shakeSpeed and swingTravel are in the 360-wide interface coordinate system.
+        var dxc = (G.dragX - G.prevX) * 2;
         var vx = dxc / Math.max(dt, 0.001);
-        G.prevClientX = G.dragClientX;
-        var scale = G.stageW / 360;
-        raw = Math.abs(vx) / (PARAMS.shakeSpeed * scale);
+        G.prevX = G.dragX;
+        raw = Math.abs(vx) / PARAMS.shakeSpeed;
         const dir = Math.sign(vx);
         if (dir !== 0 && dir !== G.swingDir) {
           // Sound only at the turn of a real swing, not on finger tremor.
@@ -1143,15 +1297,17 @@
           }
           G.swingDir = dir; G.swingTravel = 0; G.swingPeak = 0;
         }
-        G.swingTravel += Math.abs(dxc) / scale;
+        G.swingTravel += Math.abs(dxc);
         G.swingPeak = Math.max(G.swingPeak, raw);
       }
-      G.kbShake *= Math.exp(-dt * 4.5);
+      G.kbShake *= Math.exp(-dt * MOTION.keyDecay);
       if (G.kbShake < 0.02) { G.kbShake = 0; }
       var swing = holdShake(dt, Math.max(raw, G.kbShake));
 
       var blowing = G.blowCount > 0 || G.space;
+      var locked = b.lock;
       M.step(b, dt, { blowing: blowing, shakeI: G.shakeSm });
+      if (!locked && b.lock) Snd.play('empty');
       // Stretch the exposed end before releasing it into the pot.
       G.dropAcc += b.lastDrop;
       if (G.dropAcc >= 0.006) {
@@ -1165,25 +1321,8 @@
         eatNow();
         return;
       }
-      // bundle spring
-      var bd = G.bundle, tx, ty, k, d;
-      if (G.dragActive || G.kbDown) {
-        tx = clamp((G.dragActive ? G.dragX : HOLD.x) + swing, L.dragMargin, W - L.dragMargin);
-        ty = G.dragActive ? clamp(G.dragY, L.dragMargin, H - L.dragMargin) : HOLD.y;
-        k = 520; d = 36;
-      } else {
-        tx = HOLD.x + Math.sin(G.t * 1.7) * 0.8; ty = HOLD.y + Math.sin(G.t * 2.3) * 0.8;
-        k = 160; d = 11;
-      }
-      var ax = k * (tx - bd.x) - d * bd.vx;
-      var ay = k * (ty - bd.y) - d * bd.vy;
-      bd.vx += ax * dt; bd.vy += ay * dt;
-      bd.x += bd.vx * dt; bd.y += bd.vy * dt;
-      // sway pendulum (inertia of strands)
-      var sw = G.sway;
-      var sa = -90 * sw.x - 6 * sw.v - ax * 0.05;
-      sw.v += sa * dt; sw.x += sw.v * dt;
-      sw.x = clamp(sw.x, -16, 16);
+      moveBundle(dt, swing);
+      var bd = G.bundle;
 
       // face
       if (blowing && b.blowingNow) G.faceMode = 'blow';
@@ -1291,46 +1430,46 @@
   }
 
   function reactionPose(step, t, fx) {
-    var age = t - fx.reactionAt, k = fx.k;
+    var m = MOTION, age = t - fx.reactionAt, k = fx.k;
     var f = { step: step, mode: step, t: t, k: k, dy: 0, chew: 0, red: true, flood: 1, age: age };
     if (step === 'cool1') {
       // Hold the mouth still, then resume chewing at a slower pace.
-      if ((t < 0.4 && age >= 0) || (t >= 0.65 && t < 1.4 && (t - 0.65) % 0.42 < 0.21)) f.chew = 2;
+      if ((t < m.setDown && age >= 0) || (t >= m.chewAgain && t < m.chewEnd && (t - m.chewAgain) % m.chew < m.chew / 2)) f.chew = 2;
     } else if (step === 'cool2') {
-      f.laidDown = clamp((t - 0.4) / 0.2, 0, 1);
-      if (age >= 0 && t < 1.4 && age % 0.42 < 0.21) f.chew = 2;
+      f.laidDown = clamp((t - m.setDown) / m.slowLay, 0, 1);
+      if (age >= 0 && t < m.chewEnd && age % m.chew < m.chew / 2) f.chew = 2;
     } else if (step === 'cool3' || step === 'cool4') {
-      f.laidDown = clamp((t - 0.4) / 0.1, 0, 1);
-      f.potOffset = Math.round(5 * clamp((t - 0.5) / 0.18, 0, 1));
+      f.laidDown = clamp((t - m.setDown) / m.fastLay, 0, 1);
+      f.potOffset = Math.round(5 * clamp((t - m.setDown - m.fastLay) / m.potSlide, 0, 1));
     }
     // Surface heat freezes the wide-eyed face first. Hidden heat uses
     // that same beat for calm chewing, so both bursts start at 0.55 s.
-    f.startled = fx.coreHot && age >= 0 && age < 0.08;
-    f.burstAge = t - 0.55;
+    f.startled = fx.coreHot && age >= 0 && age < m.startled;
+    f.burstAge = t - m.burst;
     if (step === 'good' || step === 'perfect') {
-      if (t < 0.14) f.mode = 'open';
+      if (t < m.open) f.mode = 'open';
       else if (age < 0) {
         f.mode = 'chew';
-        f.bulge = Math.round((1 + 4 * k) * Math.abs(Math.sin((t - 0.14) * Math.PI / 0.15)));
-      } else if (age < 0.12) {
+        f.bulge = Math.round((1 + 4 * k) * Math.abs(Math.sin((t - m.open) * Math.PI / m.bulge)));
+      } else if (age < m.gulp) {
         f.mode = 'idle';
-        f.gulp = Math.round(5 * k * Math.sin(age * Math.PI / 0.12));
+        f.gulp = Math.round(5 * k * Math.sin(age * Math.PI / m.gulp));
       } else {
-        if (step === 'perfect' && t < 0.65) f.mode = 'good';
-        f.dy = Math.round((1 + k) * Math.sin(Math.PI * clamp((age - 0.12) / 0.36, 0, 1)));
+        if (step === 'perfect' && t < m.chewAgain) f.mode = 'good';
+        f.dy = Math.round((1 + k) * Math.sin(Math.PI * clamp((age - m.gulp) / m.nod, 0, 1)));
       }
     } else if (age < 0) f.mode = 'chew';
     else if (step === 'hot4') {
-      f.flood = clamp(f.burstAge / 0.12, 0, 1);
+      f.flood = clamp(f.burstAge / m.flood, 0, 1);
       f.red = f.flood === 1;
     } else if (step === 'hot3') {
       f.dy = -(k >= 1 ? 3 : 2);
-      f.pant = age < 0.6 && age % 0.2 > 0.13;
+      f.pant = age < m.pantEnd && age % m.pant > m.pantOpen;
     } else if (step === 'hot2') {
       f.bulge = Math.round(2 + 3 * k);
-    } else if (step === 'hot1' && age >= 0.6) {
+    } else if (step === 'hot1' && age >= m.pantEnd) {
       f.mode = 'idle';
-      f.gulp = Math.round(4 * k * Math.sin(Math.PI * clamp((age - 0.6) / 0.2, 0, 1)));
+      f.gulp = Math.round(4 * k * Math.sin(Math.PI * clamp((age - m.pantEnd) / m.slowLay, 0, 1)));
     }
     return f;
   }
@@ -1353,7 +1492,7 @@
         drawPickScene(p);
       } else if (G.phase === 'hold') {
         drawBundle(p);
-        parts.chopsticks(p, { x: G.bundle.x, y: G.bundle.y });
+        parts.chopsticks(p, { x: G.bundle.x, y: G.bundle.y, back: G.back });
         drawParticles(p);
         if (b.blowingNow) parts.wind(p, { t: G.t, bundle: G.bundle, power: b.blowPower, mouth: MOUTH });
         parts.mouthZone(p, { t: G.t, inside: G.dragActive && inMouthZone(), mouth: MOUTH });
@@ -1397,7 +1536,10 @@
       document.documentElement.style.setProperty('--split', (stageTop + L.tableY * u * scale) + 'px');
       stage.style.setProperty('--table-y', L.tableY);
       layoutMetrics = { w, h, u, dpr, k, integer, scale };
-      G.stageW = w * scale;
+      if (G.dragActive) {
+        startGrip(G.dragId, { x: G.dragX, y: G.dragY });
+        G.grip.rebase = true;
+      }
     } catch (e) { showError(e); }
   }
 
@@ -1408,7 +1550,7 @@
     try {
       var dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
       lastT = now;
-      if (G.paused) return;
+      if (G.paused || !dt) return;
       update(dt);
       render();
     } catch (e) { showError(e); }
@@ -1419,6 +1561,12 @@
     stage.addEventListener('pointermove', stagePointerMove);
     stage.addEventListener('pointerup', stagePointerUp);
     stage.addEventListener('pointercancel', stagePointerUp);
+    stage.addEventListener('lostpointercapture', stagePointerUp);
+    stage.addEventListener('pointerdown', resume, true);
+    for (const button of [$('snd'), $('blow')]) {
+      button.addEventListener('pointerup', () => button.blur());
+      button.addEventListener('click', e => { if (e.detail || e.pointerType) button.blur(); });
+    }
     stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     ['gesturestart', 'gesturechange', 'dblclick'].forEach(function (n) {
       document.addEventListener(n, function (e) {
@@ -1457,7 +1605,7 @@
     }
     $('s-comic').addEventListener('click', function () { this.classList.add('shown'); });
     $('r-again').addEventListener('click', function () { Snd.init(); Snd.play('again'); newBowl(G.seed, true); });
-    $('r-new').addEventListener('click', function () { Snd.init(); openBowl(); });
+    $('r-new').addEventListener('click', function () { Snd.init(); Snd.play('again'); openBowl(); });
     $('r-share').addEventListener('click', shareResult);
     $('r-share-link').addEventListener('contextmenu', function (e) { e.stopPropagation(); });
     ['s-go', 's-comic', 'r-again', 'r-new', 'r-share', 'r-share-link'].forEach(function (id) {
@@ -1469,11 +1617,11 @@
     window.addEventListener('resize', layout);
     window.addEventListener('orientationchange', layout);
     document.addEventListener('visibilitychange', function () {
-      G.paused = document.hidden;
-      if (document.hidden) clearInput();
-      else lastT = performance.now();
+      if (document.hidden) pause();
+      else resume();
     });
-    window.addEventListener('blur', clearInput);
+    window.addEventListener('blur', pause);
+    window.addEventListener('focus', resume);
   }
 
   /* TEST-ONLY START */
@@ -1516,6 +1664,7 @@
       setSeed: function (n) { newBowl(n, true); },
       // test only: run the loop for `sec` seconds in 1/60 steps (works when rAF is throttled)
       tick: function (sec) {
+        if (G.paused) return G.phase;
         var n = Math.round((sec || 0) * 60);
         for (var i = 0; i < n; i++) update(1 / 60);
         render();
@@ -1538,7 +1687,7 @@
         show('card', false);
         G.phase = 'pick';
         M.startPick(b);
-        b.aTarget = Math.min(b.R, PARAMS.biteSize);
+        b.aTarget = b.size;
         doLift();
         if (o.a !== undefined) { b.R += b.a - o.a; b.a = o.a; }
         if (o.c !== undefined) {
