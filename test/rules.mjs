@@ -177,7 +177,7 @@ const wrong = [...used(played, sounds),
   ...used([...js['game/grades.js'].matchAll(/cuts: \[([^\]]*)\]/g)].flatMap((m) => m[1].match(/\w+/g)), cuts),
   ...used([...js['game/ending.js'].matchAll(/\[(?:[\w.]+(?: [-+] [\w.]+)?|at \+ [\d.]+), '(\w+)'/g)].map((m) => m[1]), beats)];
 rule('부르는 소리, 장면, 순간이 모두 있음', played.length > 20 && cuts.length === 8 && beats.length > 10 && wrong.length === 0, wrong.join(' '));
-rule('시작 화면에 패럴렉스 출품작 글자와 제출작 링크', /패럴렉스 출품작/.test(html) && /<a id="s-entry" href="https:\/\/hackathon\.parallax\.kr\/rounds\/\w+\/submissions\/\w+"/.test(html));
+rule('시작 화면에 패럴렉스 웹 게임톤 출품작 글자와 제출작 링크', /패럴렉스 웹 게임톤 출품작/.test(html) && /<a id="s-entry" href="https:\/\/hackathon\.parallax\.kr\/rounds\/\w+\/submissions\/\w+"/.test(html));
 const caps = [...js['game/hud.js'].matchAll(/\['([^']+)', '([^']+)'\]/g)].map((m) => m[1] + ' ' + m[2]).concat([...html.matchAll(/>([^<>]+)<kbd>([^<]+)<\/kbd>/g)].map((m) => m[1] + ' ' + m[2]));
 rule('키보드는 방향키와 Space만: ↓ 들기와 풀기, ↑ 먹기, Space 후, → 시작과 다음, Space 한 그릇 더', same(caps.sort(), ['꾹 눌러 면 풀고 ↓', '냄비를 눌렀다 떼서 면 들기 ↓', '위로 끌어 먹기 ↑', '다음 입 →', '결과 보기 →', '시작 →', '한 그릇 더 Space', '후 Space'].sort()) && !/'Enter'|'ArrowLeft'/.test(allJs), caps.join(' | '));
 rule('링크 공유는 제출작 링크를 보냄', js['game/share.js'].includes("url = $('s-entry').href"));
