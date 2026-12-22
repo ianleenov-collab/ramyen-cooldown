@@ -1,5 +1,5 @@
 // result screen and sharing.
-const GRADE_NAME = { fail: '실패', pass: '합격', best: '최상' };
+const GRADE_NAME = { fail: '실패', pass: '성공', best: '대성공' };
 // Why the grade is not higher; empty when the score already says it.
 function gradeReason(bowl) {
   if (bowl.burns >= PARAMS.burnLimit || (bowl.burns && bowl.score >= PARAMS.best)) return '앗 뜨거 ' + bowl.burns + '번';
@@ -21,7 +21,7 @@ function showResult() {
   $('r-reason').textContent = gradeReason(b);
   $('r-value').textContent = b.score + '점';
   $('r-max').textContent = '/ ' + TOP_SCORE + '점';
-  $('r-goal').textContent = '합격 ' + PARAMS.pass + '점, 최상은 앗 뜨거 없이 ' + PARAMS.best + '점';
+  $('r-goal').textContent = '성공 ' + PARAMS.pass + '점, 대성공은 한 번도 안 데고 ' + PARAMS.best + '점';
   $('r-previous').textContent = prev === undefined ? '' : '지난번 ' + prev + '점';
   renderBites(b.bites);
   show('result', true);

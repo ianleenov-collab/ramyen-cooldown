@@ -28,9 +28,9 @@ const number = (name) => Number((allJs.match(new RegExp(name + '\\s*[:=]\\s*([\\
 
 // ---- 게임
 rule('한 그릇 5입', P.bites === 5);
-rule('15점 만점, 합격 8점(절반), 최상 12점', P.points.hot.good * P.bites === 15 && P.pass === 8 && P.best === 12);
+rule('15점 만점, 성공 8점(절반), 대성공 12점', P.points.hot.good * P.bites === 15 && P.pass === 8 && P.best === 12);
 const grade = (score, burns) => M.gradeOf({ score, burns });
-rule('앗 뜨거 2번은 점수가 높아도 실패, 최상은 앗 뜨거 없이',
+rule('앗 뜨거 2번은 점수가 높아도 실패, 대성공은 한 번도 안 데고',
   grade(9, 2) === 'fail' && grade(7, 0) === 'fail' && grade(8, 1) === 'pass' && grade(11, 0) === 'pass' && grade(12, 1) === 'pass' && grade(12, 0) === 'best');
 rule('앗 뜨거는 81°C부터, 2번이면 실패', P.burnFrom === 81 && P.burnLimit === 2);
 rule('뜨겁게 73~80, 식혀서 55~64', same(M.bandOf('hot'), [73, 80]) && same(M.bandOf('cool'), [55, 64]));
@@ -153,12 +153,12 @@ const unlisted = [...shown].filter((w) => w && !listed.includes(w));
 const unused = listed.filter((w) => !shown.has(w));
 rule('목록에 없는 글자 없음', unlisted.length === 0, unlisted.join(' | '));
 rule('안 쓰는 글자가 목록에 없음', unused.length === 0, unused.join(' | '));
-const bad = [...shown].filter((w) => /·|→|=|습니다$|해요|세요|(?<!습니)다\.$|들킴|들키|판단|기준|흐름|눈치/.test(w) && w !== '형님, 라면 나왔습니다');
+const bad = [...shown].filter((w) => /·|→|=|합격|최상|시킨|습니다$|해요|세요|(?<!습니)다\.$|들킴|들키|판단|기준|흐름|눈치/.test(w) && w !== '형님, 라면 나왔습니다');
 rule('쓰지 않기로 한 표현 없음', bad.length === 0, bad.join(' | '));
 
 const say = html.replace(/\s+/g, ' ');
-rule('화면에 적힌 숫자가 실제 규칙과 같음', say.includes('다섯 입에 ' + P.pass + '점 이상이면 합격') && say.includes('합격 ' + P.pass + '점') &&
-  say.includes('앗 뜨거 ' + P.burnLimit + '번이면 실패') && say.includes('온도에 먹으면 ' + P.points.hot.good + '점') &&
+rule('화면에 적힌 숫자가 실제 규칙과 같음', say.includes('다섯 입에 ' + P.pass + '점 이상이면 성공') && say.includes('성공 ' + P.pass + '점') &&
+  say.includes(['', '한', '두', '세'][P.burnLimit] + ' 번 데면 실패') && say.includes('온도에 먹으면 ' + P.points.hot.good + '점') &&
   (html.match(/class="bite"/g) || []).length === P.bites);
 
 // ---- 코드

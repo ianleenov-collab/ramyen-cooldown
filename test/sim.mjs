@@ -39,7 +39,7 @@ function run(player, bowls = 300, from = 10000) {
     sum.bites += bowl.bites.length;
   }
   const part = (n, of = bowls) => (100 * n / of).toFixed(0).padStart(3) + '%';
-  return { avg: sum.score / bowls, text: `평균 ${(sum.score / bowls).toFixed(1)}점 합격${part(sum.pass)} 최상${part(sum.best)} 앗 뜨거 2번${part(sum.burnt)} 흘린 입${part(sum.lost, sum.bites)} 한 판 ${(sum.time / bowls).toFixed(0)}초` };
+  return { avg: sum.score / bowls, text: `평균 ${(sum.score / bowls).toFixed(1)}점 성공${part(sum.pass)} 대성공${part(sum.best)} 앗 뜨거 2번${part(sum.burnt)} 흘린 입${part(sum.lost, sum.bites)} 한 판 ${(sum.time / bowls).toFixed(0)}초` };
 }
 
 // Loosens first, then blows, and eats when the noodles feel like aim[order] give or take error °C.

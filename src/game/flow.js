@@ -145,7 +145,7 @@ function showCard() {
   $('c-sc').textContent = coreGap ? '겉 ' + Math.round(r.S) + '°C 속 ' + Math.round(r.C) + '°C' : '';
   $('c-amt').textContent = r.points ? '+' + r.points + '점' : '0점';
   $('c-amt').style.color = UI[pointInk(r)];
-  $('c-cause').textContent = r.cause || '시킨 온도 ' + bandText(r.order);
+  $('c-cause').textContent = r.cause || ORDERS[r.order] + ' ' + bandText(r.order);
   show('card', true);
   updateHud();
   if (r.points) {

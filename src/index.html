@@ -257,7 +257,7 @@
     <canvas id="cv" width="180" height="320"></canvas>
 
     <div id="hud" role="status">
-      <div id="chip"><span id="score"></span><span id="score-line">합격 8점</span></div>
+      <div id="chip"><span id="score"></span><span id="score-line">성공 8점</span></div>
       <canvas class="bite" style="--i: 0" width="5" height="5"></canvas>
       <canvas class="bite" style="--i: 1" width="5" height="5"></canvas>
       <canvas class="bite" style="--i: 2" width="5" height="5"></canvas>
@@ -268,8 +268,8 @@
       <div id="bar"><span id="fill"></span></div>
       <span id="notch"></span>
       <canvas id="star" width="5" height="5"></canvas>
-      <span id="pass-label" class="hud-label">합격</span>
-      <span id="best-label" class="hud-label">최상</span>
+      <span id="pass-label" class="hud-label">성공</span>
+      <span id="best-label" class="hud-label">대성공</span>
       <span id="caught-label" class="hud-label">앗 뜨거</span>
       <button id="snd" class="btn sub" type="button" aria-label="소리 켬">
         <svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
@@ -313,9 +313,9 @@
         <span class="panel"><canvas width="80" height="68"></canvas><span class="bubble thought">뜨거운 거 못 먹는데…</span></span>
       </button>
       <ul id="s-rules">
-        <li>다섯 입에 8점 이상이면 합격</li>
-        <li>김을 보고 시킨 온도에 먹으면 3점</li>
-        <li>앗 뜨거 2번이면 실패</li>
+        <li>다섯 입에 8점 이상이면 성공</li>
+        <li>김을 보고, 동생이 말한 온도에 먹으면 3점</li>
+        <li>두 번 데면 실패</li>
       </ul>
       <button id="s-go" class="btn" type="button">시작</button>
       <footer id="s-credits">
@@ -340,7 +340,7 @@
       </template>
       <div id="r-previous"></div>
       <div id="r-btns">
-        <button id="r-new" class="btn" type="button">새 그릇</button>
+        <button id="r-new" class="btn" type="button">한 그릇 더</button>
         <button id="r-again" class="btn sub" type="button">같은 그릇 다시</button>
         <button id="r-share" class="btn sub" type="button">링크 공유</button>
         <div id="r-share-link"></div>

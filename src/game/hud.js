@@ -117,7 +117,7 @@ function updateHud() {
   var b = hudView, hud = $('hud'), caught = b.burns;
   var n = b.phase === 'reveal' || b.phase === 'result' ? b.biteIndex : Math.min(b.biteIndex + 1, PARAMS.bites);
   var points = b.score + '점';
-  var count = n + '/' + PARAMS.bites + '입, ' + points + ', 합격 ' + PARAMS.pass + '점';
+  var count = n + '/' + PARAMS.bites + '입, ' + points + ', 성공 ' + PARAMS.pass + '점';
   if (hud.getAttribute('aria-label') !== count) hud.setAttribute('aria-label', count);
 
   if ($('score').textContent !== points) $('score').textContent = points;
