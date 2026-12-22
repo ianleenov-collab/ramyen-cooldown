@@ -47,6 +47,5 @@ PAL.ui = {
   hot: TINT.hot3.base, 'hot-fill': PAL.soup.deep,
   // Temperature runs hot, warm, text, cool, cold. Gold is for points only.
   warm: '#e8935a', cold: PAL.drop.base,
-  cool: '#6fa3c7', 'cool-fill': '#47789e', 'cool-depth': '#2f6590',
-  wall: PAL.wall.base, table: PAL.table.base, 'table-edge': PAL.table.edge
+  cool: '#6fa3c7', 'cool-fill': '#47789e', 'cool-depth': '#2f6590'
 };

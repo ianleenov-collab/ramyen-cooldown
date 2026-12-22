@@ -117,6 +117,7 @@ for (const [name, [now, kept]] of Object.entries(LOCKED)) rule(name + ' 그대�
 // ---- 화면
 const outside = css.match(/#[0-9a-fA-F]{6}\b|rgba?\([^)]*\)/g) || [];
 rule('화면 색은 색 목록에서만', outside.length === 0, outside.join(' '));
+rule('테두리 바깥은 어두운 한 색', /html, body \{[^}]*background: var\(--panel\)/.test(css) && !/#wrap \{[^}]*background/.test(css) && !/letterbox|--split/.test(css + html + allJs));
 const sizes = [...new Set([...css.matchAll(/font(?:-size)?:[^;]*?(\d+)px/g)].map((m) => +m[1]))].sort((a, b) => a - b);
 rule('글자 크기 12·16·24·36·48', sizes.every((n) => [12, 16, 24, 36, 48].includes(n)), sizes.join(' '));
 const pixelSizes = [...css.matchAll(/font: \d+ (\d+)px\/\d+px var\(--pixel\)/g)].map((m) => +m[1]);

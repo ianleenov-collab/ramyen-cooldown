@@ -32,11 +32,6 @@ canvas { display: block; image-rendering: pixelated; }
   cursor: default;
 }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; }
-.letterbox {
-  position: absolute; inset: 0;
-  background: linear-gradient(var(--wall) var(--split), var(--table-edge) 0 calc(var(--split) + var(--edge)), var(--table) 0);
-}
-#stage.screen-open + .letterbox { background: var(--panel); }
 
 /* Keep the play frame outside the coordinate system of the canvas. */
 #stage:not(.screen-open)::after, .screen, .panel, #chip, .bite, #bar, #hint, #card, .btn {

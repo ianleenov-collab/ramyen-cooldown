@@ -24,9 +24,6 @@ function layout() {
     stage.style.left = stageLeft + 'px';
     stage.style.top = stageTop + 'px';
     stage.style.transform = 'scale(' + scale + ')';
-    // Match the wall/table seam outside the stage to the scaled room.
-    document.documentElement.style.setProperty('--split', (stageTop + L.tableY * u * scale) + 'px');
-    document.documentElement.style.setProperty('--edge', 3 * u * scale + 'px');
     stage.style.setProperty('--table-y', L.tableY);
     layoutMetrics = { w, h, u, dpr, k, integer, scale };
     if (G.dragActive) {
