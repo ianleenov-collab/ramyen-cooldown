@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/step_check.mjs"
+    "test": "node test/step_check.mjs && node test/rules.mjs"
   },
   "engines": {
     "node": ">=20"

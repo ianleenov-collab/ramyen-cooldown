@@ -182,23 +182,14 @@
     coolBowl(s, dt);
   }
 
-  // Steam is the only temperature clue, so every band looks different:
-  // clouds above 80, puffs that thin out down to 65, single strands down to 55, nothing below.
-  var STEAM = [[54, 0], [64, 0], [68, 14], [72, 25], [76, 40], [81, 60], [92, 78]];
-  function ramp(points, x) {
-    for (var i = 1; i < points.length; i += 1) {
-      if (x <= points[i][0]) {
-        var a = points[i - 1], b = points[i];
-        return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]), 0, 1);
-      }
-    }
-    return points[points.length - 1][1];
-  }
+  // Fixed look (owner's decision): do not make the clue louder or add new shapes.
   function steamRates(s) {
-    var gap = clamp((s.C - s.S - 3) / 47, 0, 1), size = 0.6 + 2 * s.a;
+    var low = PARAMS.Ta + 4;
+    var heat = s.S < 48 ? clamp((s.S - low) / (48 - low), 0, 1) * 0.2
+                        : clamp((s.S - 38) / 50, 0, 1);
+    var gap = clamp((s.C - s.S - 3) / 47, 0, 1);
     return {
-      surf: { heat: clamp((s.S - 50) / 40, 0, 1), rate: ramp(STEAM, s.S) * size },
-      strand: { rate: s.S < PARAMS.coolFrom ? 0 : ramp([[55, 1.1], [64, 2.2], [68, 1.2], [73, 0]], s.S) },
+      surf: { heat: heat, rate: 70 * heat * heat * (0.3 + s.a * 3) + 8 * heat },
       inner: { heat: gap, rate: 55 * gap * s.c }
     };
   }
@@ -232,8 +223,8 @@
     return p >= P.lo ? 'good' : p >= P.okFrom ? 'ok' : p >= P.coolFrom ? 'cool' : 'cold';
   }
   var VERDICT_TEXT = {
-    hot: { burn: '앗 뜨거', good: '겨우 참음', ok: '조금 식음', cool: '미지근함', cold: '다 식음', lost: '면을 흘림' },
-    cool: { burn: '앗 뜨거', good: '아직 뜨거움', ok: '조금 뜨거움', cool: '딱 좋음', cold: '다 식음', lost: '면을 흘림' }
+    hot: { burn: '앗 뜨거', good: '겨우 참음', ok: '조금 식음', cool: '미지근함', cold: '다 식음', lost: '반 넘게 흘림' },
+    cool: { burn: '앗 뜨거', good: '아직 뜨거움', ok: '조금 뜨거움', cool: '딱 좋음', cold: '다 식음', lost: '반 넘게 흘림' }
   };
 
   function causeOf(s, p) {

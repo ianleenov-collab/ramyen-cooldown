@@ -49,7 +49,4 @@ same(Math.min.apply(null, Object.values(seen)) > 400 / 6 * 0.6, true, '순서가
   }
   same(g.score, t[1], t[0]);
 });
-// The steam tells the bands apart: puffs only above 64, strands 55-72, nothing below 55.
-function steam(t) { var s = ready(t, 0.2), r = model.steamRates(s); return [r.surf.rate > 0, r.strand.rate > 0]; }
-same([90, 76, 68, 60, 54].map(steam), [[true, false], [true, false], [true, true], [false, true], [false, false]]);
 console.log('판정 ' + checks + '건 통과');

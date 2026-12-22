@@ -1,25 +1,26 @@
-// Inline the game into dist/index.html, or keep test hooks in dist/test.html.
+// Join src/ into one file: dist/index.html, or dist/test.html with the test hooks (--test).
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dir = dirname(fileURLToPath(import.meta.url));
+const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const test = process.argv.includes('--test');
+// Files of one group share one scope and run in this order.
+const ART = ['palette', 'layout', 'pen', 'room', 'noodles', 'boss', 'comic', 'effects'].map((f) => `art/${f}.js`);
+const GAME = ['core', 'sound', 'hud', 'flow', 'result', 'input', 'particles', 'update', 'draw'].map((f) => `game/${f}.js`);
+if (test) GAME.push('test_hooks.js');
+GAME.push('game/main.js');
+
 const read = (f) => {
-  const source = readFileSync(join(dir, 'src', f), 'utf8');
-  if (test) return source;
-  return source
-    .replace(/<!-- TEST-ONLY START -->[\s\S]*?<!-- TEST-ONLY END -->/g, '')
-    .replace(/\/\* TEST-ONLY START \*\/[\s\S]*?\/\* TEST-ONLY END \*\//g, '');
+  const source = readFileSync(at('src/' + f), 'utf8').replace(/\r\n/g, '\n');
+  return test ? source : source.replace(/\/\* TEST-ONLY START \*\/[\s\S]*?\/\* TEST-ONLY END \*\/\n?/g, '');
 };
-let html = read('index.html');
-for (const f of ['model.js', 'art.js', 'game.js']) {
-  const tag = `<script src="${f}"></script>`;
-  if (!html.includes(tag)) throw new Error(`missing tag: ${tag}`);
-  const code = read(f).replace(/<\/script/gi, '<\\/script');
-  html = html.replace(tag, () => `<script>\n${code}\n</script>`);
-}
-mkdirSync(join(dir, 'dist'), { recursive: true });
+const group = (files) => `(function (root) {\n'use strict';\n${files.map(read).join('\n')}})(window);`;
+const code = [read('model.js'), group(ART), group(GAME)]
+  .map((s) => `<script>\n${s.replace(/<\/script/gi, '<\\/script')}\n</script>`).join('\n');
+const html = read('index.html');
+if (!html.includes('<!-- SCRIPTS -->')) throw new Error('index.html has no <!-- SCRIPTS --> line');
+
+mkdirSync(at('dist'), { recursive: true });
 const output = test ? 'test.html' : 'index.html';
-writeFileSync(join(dir, 'dist', output), html, 'utf8');
-console.log('dist/' + output, Buffer.byteLength(html), 'bytes');
+writeFileSync(at('dist/' + output), html.replace('<!-- SCRIPTS -->', () => code), 'utf8');
+console.log('dist/' + output, Buffer.byteLength(html) + Buffer.byteLength(code), 'bytes');
