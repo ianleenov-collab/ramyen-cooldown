@@ -50,6 +50,17 @@
     cool4: { shade: '#b8b6b2', base: '#d6d4cf', light: PAL.skin.light }
   };
 
+  PAL.steam.rim = '#7f93ab';
+  // Keys also name the CSS properties used by the interface.
+  PAL.ui = {
+    panel: '#141b24', 'panel-2': '#283440', line: '#c9b38c',
+    text: '#fff4dc', secondary: '#e3d4ba', primary: PAL.pot.base,
+    'primary-depth': PAL.pot.dark, 'secondary-depth': '#5e4f3e',
+    hot: TINT.hot3.base, 'hot-fill': PAL.soup.deep,
+    cool: '#6fa3c7', 'cool-fill': '#47789e',
+    wall: PAL.wall.base, table: PAL.table.base
+  };
+
   // ------------------------------------------------------------------ layout
   var W = 180, H = 320;
   // Back edge of the table, at his chest: the bust (size 1.25, 30 px down) ends on it, so he

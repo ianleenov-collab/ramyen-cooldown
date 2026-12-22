@@ -14,41 +14,28 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
+  :root {
+    --panel: #141b24; --panel-2: #283440; --line: #c9b38c;
+    --text: #fff4dc; --secondary: #e3d4ba; --primary: #e0b43c;
+    --primary-depth: #8a6420; --secondary-depth: #5e4f3e;
+    --hot: #e8604c; --hot-fill: #b04522; --cool: #6fa3c7; --cool-fill: #47789e;
+    --wall: #22303f; --table: #7a4a2b;
+    --sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+    --pixel: 'Galmuri11', system-ui, sans-serif;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; height: 100%; overflow: hidden;
-    overscroll-behavior: none; touch-action: none;
-    font-size: 12px;
-  }
-  body {
-    --clean: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
-    --font-big: 'Galmuri11', system-ui, sans-serif;
-    --font-small: var(--font-big);
-    --font-sub: 'Galmuri14', system-ui, sans-serif;
-    --weight-small: 400; --weight-sub: 400; --weight-chip: 400; --weight-label: 400; --weight-big: 400;
-    font-family: var(--font-small); font-weight: var(--weight-small);
-    font-synthesis: none;
-    --panel: #141b24; --panel-2: #283440; --line: #5e4f3e; --line-2: #c9b38c;
-    --text: #fff4dc; --text-2: #e3d4ba; --muted: #b5a68f; --signature: #b5a68f;
-    --rules: #e3d4ba; --detail: #e3d4ba; --notice: #e3d4ba; --hint: #f3d46a;
-    --primary: #e0b43c; --primary-text: #2a1c05; --hot: #c9542b; --failure: #ff8966; --cool: #6fa3c7;
-    --chip-hot: #b04522; --chip-cool: #47789e; --blow-on: #47789e;
-    --blow-track: #283440; --blow-in: #141b24; --snd-bg: #141b24;
-    --primary-depth: #8a6420; --secondary-depth: #5e4f3e;
-    --start-bg: #141b24e8; --card-bg: #141b24e6; --hud-bg: #141b24d0;
-    --letterbox: #7a4a2b; --face-bg: #283440; --error: #e3d4ba;
+    margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none;
+    font: 500 12px/18px var(--sans); font-synthesis: none;
+    -webkit-text-size-adjust: none; text-size-adjust: none;
     background: var(--panel); color: var(--text);
   }
-  body:is([data-font="b"], [data-font="c"]) {
-    --font-small: var(--clean); --font-sub: var(--clean);
-    --weight-small: 500; --weight-sub: 600;
+  button {
+    font: inherit; color: inherit; padding: 0; cursor: pointer; touch-action: none;
+    border: 0; border-radius: 0; background: transparent; appearance: none;
   }
-  body[data-font="b"] { --weight-chip: 600; }
-  body[data-font="c"] {
-    --font-big: var(--clean); --weight-label: 600; --weight-chip: 500; --weight-big: 500;
-  }
-  #s-title, #c-temp, #c-verdict, .btn, #blow { font-family: var(--font-big); }
-  #c-verdict, .btn, #blow { font-weight: var(--weight-label); }
+  canvas { display: block; image-rendering: pixelated; }
+  .hidden, #stage.screen-open :is(#cv, #hud, #blow, #hint) { display: none !important; }
   #wrap {
     position: fixed; inset: 0;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -56,207 +43,140 @@
   #stage {
     --u: 2px;
     position: absolute; width: 360px; height: 640px; overflow: hidden; z-index: 1;
-    --blow-left: calc(var(--u) * 3);
-    --blow-size: clamp(44px, calc(var(--u) * 24), 76px);
-    background: #22303f; touch-action: none; user-select: none; -webkit-user-select: none;
-    -webkit-touch-callout: none; cursor: default;
-    transform-origin: top left;
+    transform-origin: top left; background: var(--panel);
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    cursor: default;
   }
-  #cv { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; display: block; }
-  button { font: inherit; color: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .hidden { display: none !important; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; }
   .letterbox {
     position: absolute; inset: 0;
-    background: linear-gradient(#22303f var(--split, 50%), var(--letterbox) var(--split, 50%));
+    background: linear-gradient(var(--wall) var(--split, 50%), var(--table) var(--split, 50%));
   }
   #stage.screen-open + .letterbox { background: var(--panel); }
-  #stage.screen-open :is(#hud, #blow, #hint) { display: none; }
 
-  /* HUD */
-  #hud {
-    --red: #e8473a; --gold: #f3d46a;
-    position: absolute; left: 0; top: 0; pointer-events: none;
-    width: calc(var(--u) * 180); height: calc(var(--u) * 28);
-    background: linear-gradient(var(--hud-bg), transparent);
+  /* Keep the play frame outside the coordinate system of the canvas. */
+  #stage:not(.screen-open)::after, .screen, .panel, #chip, .bite, #bar, #hint, #card, .btn {
+    border: 2px solid var(--line); border-radius: 0; background: var(--panel);
   }
-  #hud > * { position: absolute; }
-  #hud canvas { image-rendering: pixelated; }
-  .chip {
-    display: inline-block; padding: calc(var(--u) * 1.4) calc(var(--u) * 3);
-    font-size: 12px; line-height: 1.2; font-weight: var(--weight-chip); white-space: nowrap;
-    border-radius: 0; color: var(--text); border: var(--u) solid var(--line-2);
+  #stage:not(.screen-open)::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; background: transparent;
   }
-  #chip {
-    background: var(--panel);
-    left: calc(var(--u) * 3); top: calc(var(--u) * 3);
-    width: calc(var(--u) * 32); height: calc(var(--u) * 9); padding: 0;
-    text-align: center; font-size: calc(var(--u) * 5.5); line-height: calc(var(--u) * 7);
-    overflow: hidden;
+  .btn {
+    --edge: var(--primary-depth); --depth: 4px;
+    width: 100%; min-height: 52px; padding: 4px;
+    font: 700 24px/32px var(--pixel); color: var(--panel); background: var(--primary);
+    box-shadow: 0 var(--depth) 0 var(--edge);
   }
-  .bite {
-    left: calc(var(--u) * (38 + var(--i) * 8)); top: calc(var(--u) * 4);
-    width: calc(var(--u) * 7); height: calc(var(--u) * 7);
-    border: var(--u) solid var(--line); background: var(--panel);
+  .btn.sub {
+    --edge: var(--secondary-depth); min-height: 44px;
+    font: 600 16px/22px var(--sans); color: var(--text); background: var(--panel-2);
   }
-  .bite.current { border-color: var(--text); }
-  .bite.eaten {
-    border-color: var(--line-2);
-    background: linear-gradient(to top, var(--primary) var(--gain), #2a2016 0) padding-box;
-  }
-  .bite.miss {
-    background: linear-gradient(#2a2016 40%, var(--muted) 40% 60%, #2a2016 60%) padding-box;
-  }
-  .bite.burn { background: var(--red); }
-  .caught {
-    left: calc(var(--u) * 133); top: calc(var(--u) * 3);
-    width: calc(var(--u) * 9); height: calc(var(--u) * 9);
-  }
-  .caught + .caught { left: calc(var(--u) * 143); }
-  .caught.warn {
-    outline: var(--u) solid var(--red);
-    animation: caught-blink 0.5s steps(1, end) 3;
-  }
-  @keyframes caught-blink { 50% { outline-color: transparent; } }
-  #bar {
-    left: calc(var(--u) * 3); top: calc(var(--u) * 18);
-    width: calc(var(--u) * 149); height: calc(var(--u) * 6);
-    border: var(--u) solid var(--line-2); background: var(--panel); overflow: hidden;
-  }
-  #fill { position: absolute; top: 0; height: calc(var(--u) * 4); }
-  #fill { left: 0; width: var(--record); background: var(--primary); }
-  @media (prefers-reduced-motion: no-preference) {
-    #hud.revealed #fill { transition: width 250ms linear; }
-  }
-  #hud.chewing .caught.warn { animation-play-state: paused; }
-  #hud.passed #fill {
-    background: repeating-linear-gradient(90deg, var(--primary) 0 calc(var(--u) * 3),
-      var(--gold) calc(var(--u) * 3) calc(var(--u) * 4));
-  }
-
-  /* The inner track runs from x=4 to x=151. Keep both markers outside the clipping box. */
-  #notch, #pass-label { --goal: var(--pass); }
-  #star, #best-label { --goal: var(--best); }
-  #notch, #star, #pass-label, #best-label {
-    left: calc(var(--u) * (4 + 147 * var(--goal) / 100)); transform: translateX(-50%);
-  }
-  #notch { top: calc(var(--u) * 15); width: var(--u); height: calc(var(--u) * 11); background: var(--text); }
-  #hud.passed #notch { background: var(--gold); }
-  #star { top: calc(var(--u) * 12); width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
-  .hud-label { top: calc(var(--u) * 27); font: 500 12px/14px var(--clean); color: var(--text-2); white-space: nowrap; }
-  #caught-label { right: calc(var(--u) * 50); top: calc(var(--u) * 7.5); transform: translateY(-50%); text-align: right; }
-  #hud:not(.first) .hud-label { display: none; }
-  #snd {
-    left: calc(var(--u) * 155); top: calc(var(--u) * 3);
-    width: calc(var(--u) * 22); height: calc(var(--u) * 22);
-    min-width: 44px; min-height: 44px; pointer-events: auto;
-    background: transparent; border: 0; border-radius: 0; padding: 0; cursor: pointer;
-  }
-  /* Keep the frame inside its art slot even when the 44px hit target is larger. */
-  #snd::before {
-    content: ''; position: absolute; left: 0; top: 0; box-sizing: border-box;
-    width: calc(var(--u) * 22); height: calc(var(--u) * 22);
-    background: var(--snd-bg); border: var(--u) solid var(--line-2);
-  }
-  #snd svg {
-    position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 3);
-    width: calc(var(--u) * 16); height: calc(var(--u) * 16);
-  }
-  #snd .sound-off, #snd.off .sound-on { display: none; }
-  #snd.off .sound-off { display: inline; }
-  #hint {
-    position: absolute; left: calc(var(--blow-left) + var(--blow-size) + 8px); bottom: calc(var(--u) * 3);
-    max-width: calc(97% - var(--blow-left) - var(--blow-size) - 8px);
-    padding: var(--u) calc(var(--u) * 3);
-    font-size: 12px; line-height: 1.35; color: var(--hint); text-align: left;
-    background: var(--panel); border: var(--u) solid var(--line);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    pointer-events: none;
-  }
-  #hint:empty { display: none; }
-
-  /* Blow button */
-  #blow {
-    position: absolute; left: var(--blow-left); bottom: calc(var(--u) * 4);
-    width: var(--blow-size); height: var(--blow-size); padding: 0;
-    border: var(--u) solid var(--line); border-radius: 0; cursor: pointer; --b: 1;
-    background: linear-gradient(to top, var(--primary) calc(var(--b) * 100%), var(--blow-track) 0);
-  }
-  #blow .in {
-    position: absolute; inset: 7px; border-radius: 0; background: var(--blow-in);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 24px; color: var(--text);
-  }
-  #blow.on .in { background: var(--blow-on); }
-  #blow.empty { background: linear-gradient(to top, var(--chip-hot) 6%, var(--blow-track) 0); }
-  #blow:disabled { opacity: 0.35; cursor: default; }
-
-  /* Cards */
-  .card {
-    position: absolute; left: 7%; right: 7%; text-align: center;
-    background: var(--card-bg); border: var(--u) solid var(--line); border-radius: 0;
-    padding: calc(var(--u) * 4) calc(var(--u) * 3);
-  }
-  /* The card starts just below the table edge. Empty detail rows keep their slots. */
-  #card {
-    top: calc(var(--u) * (var(--table-y, 175) + 1)); height: calc(var(--u) * 120);
-    display: grid; grid-template-rows: 68px 34px 24px repeat(3, 18px) 20px;
-    align-items: center; align-content: space-between; pointer-events: none;
-    white-space: nowrap; line-height: 1.3;
-  }
-  #c-temp { font-size: 48px; line-height: 1.1; font-weight: 700; }
-  #c-verdict { font-size: 24px; }
-  #c-amt { font-size: 16px; font-weight: 700; }
-  #c-sc { color: var(--detail); }
-  #c-cause, #c-warn { color: var(--notice); }
-  #c-tap { color: var(--muted); }
+  .btn:active:enabled { --depth: 2px; translate: 0 2px; }
   .v-burn { color: var(--hot); }
   .v-good { color: var(--primary); }
   .v-ok { color: var(--text); }
-  .v-lost { color: var(--muted); }
+  .v-lost { color: var(--secondary); }
   .v-cool, .v-cold { color: var(--cool); }
 
+  /* HUD */
+  #hud { position: absolute; inset: 0 0 auto; height: 72px; pointer-events: none; }
+  #hud > * { position: absolute; }
+  #chip {
+    left: 6px; top: 6px; width: 64px; height: 20px;
+    text-align: center; font-weight: 600; line-height: 16px; white-space: nowrap;
+  }
+  .bite {
+    left: calc(76px + var(--i) * 16px); top: 9px; width: 14px; height: 14px;
+  }
+  .bite:not(.current, .eaten) { opacity: 0.45; }
+  .bite.current { border-color: var(--text); }
+  .bite.eaten { background-image: linear-gradient(to top, var(--gain-color, currentColor) var(--gain), transparent 0); }
+  .bite.v-cool { --gain-color: var(--cool-fill); }
+  .bite:is(.v-cold, .v-lost) { background-image: linear-gradient(transparent 40%, currentColor 40% 60%, transparent 60%); }
+  .bite.v-burn { background: var(--hot-fill); }
+  .caught { left: 264px; top: 7px; width: 18px; height: 18px; }
+  .caught + .caught { left: 286px; }
+  .caught.warn { box-shadow: 0 2px var(--hot); }
+  #bar { left: 6px; top: 40px; width: 298px; height: 12px; }
+  #fill { position: absolute; inset: 0 auto 0 0; width: var(--record); background: var(--primary); }
+  @media (prefers-reduced-motion: no-preference) {
+    #hud.revealed #fill { transition: width 250ms linear; }
+    .caught.warn { animation: caught-blink 0.5s steps(1, end) 3; }
+    #hud.chewing .caught.warn { animation-play-state: paused; }
+  }
+  @keyframes caught-blink { 50% { opacity: 0.35; } }
+  /* Align the markers to the 294px inner track, keeping their labels clear of it. */
+  #notch, #pass-label { --goal: var(--pass); }
+  #star, #best-label { --goal: var(--best); }
+  #notch, #star, #pass-label, #best-label {
+    left: calc(8px + 294px * var(--goal) / 100); translate: -50% 0;
+  }
+  #notch { top: 36px; width: 2px; height: 20px; background: var(--text); }
+  #hud.passed #notch { background: var(--primary); }
+  #star { top: 28px; width: 10px; height: 10px; }
+  .hud-label { top: 58px; line-height: 14px; color: var(--primary); white-space: nowrap; }
+  #caught-label { right: 102px; top: 9px; color: var(--hot); }
+  #hud:not(.first) .hud-label { display: none; }
+  #snd { right: 6px; top: 6px; width: 44px; pointer-events: auto; padding: 0; }
+  #snd svg { display: block; margin: auto; width: 32px; height: 32px; }
+  #snd .sound-off, #snd.off .sound-on { display: none; }
+  #snd.off .sound-off { display: inline; }
+  #hint {
+    position: absolute; left: 62px; bottom: 10px; max-width: 290px; padding: 2px 6px;
+    color: var(--secondary); word-break: keep-all; pointer-events: none;
+  }
+  #hint:empty { display: none; }
+  #blow { position: absolute; left: 6px; bottom: 10px; width: 48px; height: 48px; }
+  #blow:disabled { opacity: 0.45; cursor: default; }
+  #blow::after {
+    content: ''; position: absolute; left: 4px; bottom: 4px; height: 4px;
+    width: calc((100% - 8px) * var(--b, 1)); background: var(--cool-fill);
+  }
+  #blow.on::after { background: var(--cool); }
+  #blow.empty::after { width: 36px; background: var(--hot-fill); }
+
+  /* The card starts one art pixel below the table. Empty rows keep their slots. */
+  #card {
+    position: absolute; left: 16px; right: 16px; text-align: center;
+    top: calc(var(--u) * (var(--table-y, 175) + 1)); height: 240px; padding: 8px 6px;
+    display: grid; grid-template-rows: 68px 34px 24px repeat(3, 18px) 20px;
+    align-items: center; align-content: space-between; pointer-events: none;
+    white-space: nowrap; color: var(--secondary);
+  }
+  #c-temp { font: 700 48px/68px var(--pixel); }
+  #c-verdict { font: 700 24px/32px var(--pixel); }
+  #c-amt { font: 700 16px/22px var(--pixel); }
+  #c-warn { color: var(--hot); }
+
+  /* Start and result */
   .screen {
-    position: absolute; inset: 0; background: var(--start-bg); display: flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center;
-    padding: calc(var(--u) * 6) calc(var(--u) * 8);
-    animation: screen-in 150ms ease-out;
+    position: absolute; inset: 0; padding: 10px 14px 14px;
+    align-items: center; text-align: center; color: var(--secondary);
   }
-  @keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) {
-    .screen, .caught.warn { animation: none; }
-  }
-  #s-title { font-size: 36px; font-weight: 700; color: var(--primary); margin: 0; }
-  body[data-story="b"] #start { background: var(--panel); animation: none; }
+  #start { display: flex; flex-direction: column; justify-content: space-evenly; }
+  #s-title, #r-grade { margin: 0; font: 700 36px/46px var(--pixel); color: var(--primary); }
   #s-comic {
-    --u: var(--comic-px);
-    display: none; flex: none; padding: 0; margin: calc(5 * var(--u)) 0;
-    border: 0; background: transparent; cursor: pointer;
-    grid-template-columns: repeat(2, calc(80 * var(--u)));
-    grid-auto-rows: calc(68 * var(--u)); gap: calc(2 * var(--u));
+    display: grid; grid-template-columns: repeat(2, 164px); grid-auto-rows: 140px;
+    flex: none;
   }
-  body[data-story="b"] #s-comic { display: grid; }
   .panel { position: relative; display: grid; justify-items: center; align-items: start; }
-  .panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  .panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .bubble {
-    position: relative; margin-top: calc(4 * var(--u)); padding: var(--u) calc(2 * var(--u));
-    font-size: 12px; line-height: 16px; white-space: nowrap;
-    color: #101a28; background: #fff;
-    box-shadow: calc(2 * var(--u)) 0 0 calc(-1 * var(--u)) #fff,
-                calc(-2 * var(--u)) 0 0 calc(-1 * var(--u)) #fff;
+    position: relative; margin-top: 6px; padding: 2px 4px;
+    line-height: 16px; white-space: nowrap; color: var(--panel); background: var(--text);
+    box-shadow: 4px 0 0 -2px var(--text), -4px 0 0 -2px var(--text);
   }
   .bubble::after {
-    content: ''; position: absolute; top: 100%; left: calc(6 * var(--u));
-    width: var(--u); height: var(--u); background: #fff;
-    box-shadow: var(--u) 0 #fff, calc(2 * var(--u)) 0 #fff, calc(3 * var(--u)) 0 #fff,
-                0 var(--u) #fff, var(--u) var(--u) #fff, 0 calc(2 * var(--u)) #fff;
+    content: ''; position: absolute; bottom: 0; left: 12px; width: 2px; height: 2px;
+    box-shadow: 0 2px var(--text), 2px 2px var(--text), 4px 2px var(--text), 6px 2px var(--text),
+                0 4px var(--text), 2px 4px var(--text), 0 6px var(--text);
   }
   .bubble.thought::after {
-    top: calc(100% + var(--u)); box-shadow: var(--u) 0 #fff, 0 var(--u) #fff,
-      var(--u) var(--u) #fff, calc(-2 * var(--u)) calc(3 * var(--u)) #fff;
+    box-shadow: 0 4px var(--text), 2px 4px var(--text), 0 6px var(--text),
+      2px 6px var(--text), -4px 10px var(--text);
   }
-  .panel:nth-child(3) .bubble { justify-self: end; margin-right: calc(6 * var(--u)); }
-  .panel:last-child .bubble { justify-self: start; margin-left: calc(6 * var(--u)); }
-  .panel:last-child .thought::after { left: auto; right: calc(6 * var(--u)); transform: scaleX(-1); }
+  .panel:nth-child(3) .bubble { justify-self: end; margin-right: 10px; }
+  .panel:last-child .bubble { justify-self: start; margin-left: 10px; }
   @media (prefers-reduced-motion: no-preference) {
     #s-comic:not(.shown) .panel { animation: panel-in 300ms steps(3) backwards; }
     #s-comic:not(.shown) .panel:nth-child(2) { animation-delay: 300ms; }
@@ -264,82 +184,44 @@
     #s-comic:not(.shown) .panel:nth-child(4) { animation-delay: 900ms; }
   }
   @keyframes panel-in {
-    from { visibility: hidden; transform: translateY(calc(3 * var(--u))); }
+    from { visibility: hidden; transform: translateY(6px); }
     to { visibility: visible; transform: translateY(0); }
   }
-  #s-no { display: none; margin: calc(var(--u) * 4) 0 calc(var(--u) * 3); color: var(--text-2); }
-  #s-rules {
-    list-style: none; padding: 0; margin: calc(var(--u) * 6) 0; text-align: left;
-    font-size: 12px; line-height: 1.5; color: var(--rules);
-  }
-  #s-rules li { margin: calc(var(--u) * 1.5) 0; padding-left: calc(var(--u) * 4); position: relative; }
-  #s-rules li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: calc(var(--u) * 1.6); height: calc(var(--u) * 1.6); background: var(--primary); }
-  #s-btns { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); width: 100%; }
-  #s-go { width: min(100%, 240px); }
-  #s-go, #r-new { font-weight: 700; }
-
-  #s-credits {
-    position: absolute; bottom: 4px; left: 8px; right: 8px;
-    color: var(--muted); font: 11px/14px var(--clean);
-  }
+  #s-no { display: none; }
+  #s-rules { list-style: none; padding: 0; margin: 0; text-align: left; line-height: 22px; }
+  #s-rules li { padding-left: 10px; position: relative; }
+  #s-rules li::before { content: ''; position: absolute; left: 0; top: 9px; width: 4px; height: 4px; background: var(--primary); }
+  #s-credits { width: 100%; word-break: keep-all; text-wrap: balance; }
   #s-credits a { color: inherit; }
-  .btn {
-    min-height: 44px; min-width: 44px; padding: calc(var(--u) * 2.4) calc(var(--u) * 6);
-    font-size: 24px; background: var(--primary); color: var(--primary-text);
-    border: var(--u) solid var(--line); border-radius: 0; cursor: pointer;
-  }
-  .btn.sub { background: var(--panel-2); color: var(--text); }
-  .btn.sub { font: var(--weight-sub) 15px var(--font-sub); }
-  .btn, #blow, #snd { --depth: calc(var(--u) * 2); --depth-color: var(--secondary-depth); }
-  .btn:not(.sub) { --depth-color: var(--primary-depth); }
-  .btn, #blow, #snd::before { box-shadow: 0 var(--depth) 0 var(--depth-color); }
-  :is(.btn, #blow, #snd):active:enabled { --depth: var(--u); transform: translateY(var(--u)); }
 
-  body[data-look="c"] :is(.card, .btn, #blow, #hint),
-  body[data-look="c"] #snd::before,
-  body[data-look="c"] :is(.screen, #stage, .panel)::after {
-    --frame-bottom: calc(100% + var(--depth, 0px));
-    border: var(--u) solid var(--line);
-    box-shadow: inset 0 0 0 var(--u) var(--line-2), 0 var(--depth, 0px) 0 var(--depth-color, transparent);
-    clip-path: polygon(var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u),
-      100% var(--u), 100% calc(var(--frame-bottom) - var(--u)),
-      calc(100% - var(--u)) calc(var(--frame-bottom) - var(--u)),
-      calc(100% - var(--u)) var(--frame-bottom), var(--u) var(--frame-bottom),
-      var(--u) calc(var(--frame-bottom) - var(--u)), 0 calc(var(--frame-bottom) - var(--u)), 0 var(--u), var(--u) var(--u));
+  #result {
+    display: grid; grid-template-columns: repeat(5, 64px); column-gap: 2px;
+    align-content: space-evenly;
   }
-  body[data-look="c"] :is(.screen, #stage, .panel)::after { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-  body[data-look="c"] :is(.screen, .panel)::after { content: ''; }
-  @media (min-aspect-ratio: 9/16) {
-    body[data-look="c"] #stage::after { content: ''; }
-    body[data-look="c"] .screen::after { content: none; }
+  #result > :not(.r-bite) { grid-column: 1 / -1; }
+  #r-grade { word-break: keep-all; text-wrap: balance; }
+  #r-grade.failed { color: var(--hot); }
+  #r-score { font: 700 24px/32px var(--pixel); color: var(--text); }
+  .r-bite {
+    display: grid; grid-row: span 3; grid-template-rows: subgrid;
+    justify-items: center; align-items: center;
   }
-
-  #result { padding: 0; gap: 14px; background: var(--panel); }
-  #r-card {
-    display: block; flex: none; width: min(100%, 360px); height: auto; aspect-ratio: 4 / 5;
-    image-rendering: pixelated;
-  }
-  body:is([data-font="b"], [data-font="c"]) #r-card { image-rendering: auto; }
-  #r-card:not([src]), #r-btns.pending { visibility: hidden; }
+  .r-bite canvas { width: 64px; height: 68px; background: var(--panel-2); }
+  .r-temp { font: 700 24px/32px var(--pixel); }
   #r-btns {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
-    width: min(100% - 20px, 360px);
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px;
+    padding-bottom: 4px;
   }
-  #r-new { grid-column: 1 / -1; }
-  #r-btns .btn { padding: 6px 4px; }
-  #r-btns #r-new { min-height: 52px; }
+  #r-new, #r-share-link { grid-column: 1 / -1; }
   #r-share-link {
-    grid-column: 1 / -1;
-    color: var(--text-2); font-size: 12px; overflow-wrap: anywhere;
+    overflow-wrap: anywhere; max-height: 72px; overflow: auto; touch-action: pan-y;
     user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
   }
-  #r-share-link:empty { display: none; }
-
-  #err { position: absolute; left: 4px; right: 4px; bottom: 4px; font-size: 12px; color: var(--error); background: #000a; z-index: 9; }
-  #err:empty { display: none; }
+  #r-share-link:empty, #r-previous:empty, #r-story:empty, #err:empty { display: none; }
+  #err { position: absolute; inset: auto 4px 4px; color: var(--hot); background: var(--panel); z-index: 9; }
 </style>
 </head>
-<body data-look="c" data-story="b" data-font="b">
+<body>
 <div id="wrap">
   <div id="stage">
     <canvas id="cv" width="180" height="320"></canvas>
@@ -359,7 +241,7 @@
       <span id="pass-label" class="hud-label">합격</span>
       <span id="best-label" class="hud-label">최상</span>
       <span id="caught-label" class="hud-label">들킴</span>
-      <button id="snd" type="button" aria-label="소리 켬">
+      <button id="snd" class="btn sub" type="button" aria-label="소리 켬">
         <svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
           <rect x="1" y="6" width="3" height="4"/>
           <rect x="4" y="5" width="2" height="6"/>
@@ -381,9 +263,9 @@
     </div>
     <div id="hint"></div>
 
-    <button id="blow" type="button" disabled aria-label="후"><span class="in">후</span></button>
+    <button id="blow" class="btn sub" type="button" disabled aria-label="후">후</button>
 
-    <div id="card" class="card hidden">
+    <div id="card" class="hidden">
       <div id="c-temp"></div>
       <div id="c-verdict"></div>
       <div id="c-amt"></div>
@@ -407,9 +289,7 @@
         <li id="s-bite"></li>
         <li>온도계 없음 · 김으로 판단</li>
       </ul>
-      <div id="s-btns">
-        <button id="s-go" class="btn" type="button">시작</button>
-      </div>
+      <button id="s-go" class="btn" type="button">시작</button>
       <footer id="s-credits">
         <div id="s-entry">패럴렉스 출품작</div>
         <div>글꼴 Galmuri · Pretendard / AI 도구 Claude · Codex · Gemini</div>
@@ -417,8 +297,19 @@
     </div>
 
     <div id="result" class="screen hidden">
-      <img id="r-card" width="1080" height="1350" alt="라면 식히기">
-      <div id="r-btns" class="pending">
+      <h2 id="r-grade"></h2>
+      <div id="r-score"></div>
+      <div id="r-goal"></div>
+      <div id="r-story"></div>
+      <template id="r-bite">
+        <div class="r-bite">
+          <canvas width="32" height="34" aria-hidden="true"></canvas>
+          <span class="r-temp"></span>
+          <span class="r-points"></span>
+        </div>
+      </template>
+      <div id="r-previous"></div>
+      <div id="r-btns">
         <button id="r-new" class="btn" type="button">새 그릇</button>
         <button id="r-again" class="btn sub" type="button">같은 그릇 다시</button>
         <button id="r-share" class="btn sub" type="button">링크 공유</button>

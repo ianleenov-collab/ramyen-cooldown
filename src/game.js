@@ -12,10 +12,10 @@
   var TOP_SCORE = PARAMS.bites * PARAMS.points.good;
   var REVEAL_BEAT = 0.35;
   var Art = window.RamenArt, PAL = Art.PAL, L = Art.LAYOUT, parts = Art.parts;
-  var W = L.W, H = L.H;
+  var UI = PAL.ui, W = L.W, H = L.H;
   // Boss size (Art.figure). Everything tied to his face follows it on the stage: the mouth
   // anchor, the hold point (the hold-to-mouth distance stays as drawn), the blow zone top,
-  // the reaction bits. The comic panels and the result card keep the original size.
+  // the reaction bits. Result portraits use their own pixel grid.
   // off moves him down (px); the hold point follows the mouth but never below HOLD_MAX_Y.
   // bodyAlpha < 1 lets the wall show through the shoulders and undershirt.
   var FIG_DEFAULT = 1.25, FIG_OFF = 45, HOLD_MAX_Y = 176;   // 45 px down: owner's pick (12-22)
@@ -27,7 +27,6 @@
   // over the white undershirt and the skin; 'base' is the old look. Counts, sizes, places,
   // timing and alpha are the same in both.
   var STEAM_STYLE = 'base';
-  var STEAM_RIM = '#7f93ab';
   function setFigure(f, off, bodyAlpha) {
     off = off === undefined ? FIG_OFF : off;
     // He sits behind the table: its back edge stays at his chest (y 175 at 30 px down).
@@ -83,7 +82,7 @@
     paused: false,
     stageW: 360
   };
-  var resultCard = null;
+  var resultShare = null;
 
   // ------------------------------------------------------------------ audio
 
@@ -371,7 +370,10 @@
   // ------------------------------------------------------------------ DOM helpers
   function show(id, on) {
     $(id).classList.toggle('hidden', !on);
-    if (id === 'card' && !on) $('c-warn').textContent = '';
+    if (id === 'card') {
+      $('blow').classList.toggle('hidden', on);
+      if (!on) $('c-warn').textContent = '';
+    }
     if (id === 'start' || id === 'result') {
       stage.classList.toggle('screen-open',
         !$('start').classList.contains('hidden') || !$('result').classList.contains('hidden'));
@@ -427,7 +429,6 @@
   }
 
   function resultStory(bowl) {
-    if (document.body.dataset.story !== 'b') return '';
     if (bowl.burns >= PARAMS.burnLimit) return '동생들이 다 알았다.';
     if (bowl.score < GOAL.pass) return '너무 식혀 먹었다.';
     return bowl.burns ? '동생 하나가 눈치챘다.' : '아무도 눈치 못 챘다.';
@@ -435,7 +436,7 @@
 
   function refreshStory() {
     if (!$('start').classList.contains('hidden')) drawComic();
-    if (!$('result').classList.contains('hidden')) redrawResult();
+    if (!$('result').classList.contains('hidden')) $('r-story').textContent = resultStory(G.bowl);
   }
 
   // HUD canvases keep their slots. Only repaint pixels when their icon changes.
@@ -461,7 +462,7 @@
     canvas.dataset.icon = key;
     var pen = canvas.getContext('2d');
     pen.clearRect(0, 0, canvas.width, canvas.height);
-    var palette = { '#': '#1a1210', o: color, m: '#8b342c' };
+    var palette = { '#': icon === 'cross' ? color : UI.panel, o: color, m: UI['hot-fill'] };
     HUD_ICONS[icon].forEach(function (row, y) {
       for (var x = 0; x < row.length; x++) {
         if (row[x] === '.') continue;
@@ -476,16 +477,15 @@
       var bite = b.bites[i];
       var burn = !!bite && bite.verdict === 'burn';
       var gain = bite ? Math.round(100 * bite.points / PARAMS.points.good) : 0;
-      cell.classList.toggle('current', !b.done && i === b.biteIndex);
-      cell.classList.toggle('eaten', !!bite);
-      cell.classList.toggle('burn', burn);
-      cell.classList.toggle('miss', !!bite && !burn && gain === 0);
+      var current = !b.done && i === b.biteIndex;
+      var cls = 'bite' + (bite ? ' eaten v-' + bite.verdict : current ? ' current' : '');
+      if (cell.className !== cls) cell.className = cls;
       cell.style.setProperty('--gain', gain + '%');
-      drawHudIcon(cell, burn ? 'cross' : 'blank');
+      drawHudIcon(cell, burn ? 'cross' : 'blank', UI.hot);
     });
     caughtFaces.forEach(function (face, j) {
       var used = j < caught;
-      drawHudIcon(face, used ? 'caught' : 'face', used ? '#e8473a' : '#f2c9a0');
+      drawHudIcon(face, used ? 'caught' : 'face', used ? UI.hot : UI.text);
       // A persistent class starts the three blinks only on the first catch.
       face.classList.toggle('warn', j === 1 && caught === 1);
     });
@@ -519,7 +519,7 @@
     hud.style.setProperty('--pass', 100 * GOAL.pass / TOP_SCORE);
     hud.style.setProperty('--best', 100 * GOAL.best / TOP_SCORE);
     drawHudIcon($('star'), caught ? 'hollow' : 'star',
-      caught ? '#5e5a52' : b.score >= GOAL.best ? '#f3d46a' : '#fff');
+      caught ? UI.secondary : b.score >= GOAL.best ? UI.primary : UI.text);
 
     var hint = '';
     if (G.bowlsDone === 0) {
@@ -572,7 +572,7 @@
   }
 
   function newBowl(seed, skipStart) {
-    clearResultCard();
+    resetShare();
     G.seed = seed;
     G.bowl = M.createBowl(seed);
     writeHash(seed);
@@ -690,6 +690,7 @@
     v.className = cls;
     var coreGap = Math.round(r.C) - Math.round(r.S) >= 8;
     $('c-sc').textContent = coreGap ? '겉 ' + Math.round(r.S) + '° · 속 ' + Math.round(r.C) + '°' : '';
+    $('c-amt').className = cls;
     $('c-amt').textContent = r.points ? '+' + r.points + '점' : '0점';
     $('c-cause').textContent = r.cause || nextStepText(r.verdict);
     $('c-warn').textContent = r.verdict === 'burn' && b.burns < PARAMS.burnLimit ? '한 번 더 들키면 실패' : '';
@@ -744,42 +745,61 @@
       G.bowlsDone += 1;
       G.firstBowl = false;
     }
-    clearResultCard();
-    resultCard = {
-      seed: G.seed, bowl: b, grade: resultGrade(b),
-      recordText: b.score + ' / ' + TOP_SCORE + '점',
-      goalText: '합격 ' + GOAL.pass + '점 · 최상 ' + GOAL.best + '점',
-      previous: prev === undefined ? '' : '지난 기록 ' + prev + '점'
-    };
+    resetShare();
+    resultShare = { seed: G.seed, score: b.score };
+    var grade = resultGrade(b);
+    $('r-grade').textContent = grade;
+    $('r-grade').classList.toggle('failed', grade.startsWith('실패'));
+    $('r-score').textContent = b.score + ' / ' + TOP_SCORE + '점';
+    $('r-goal').textContent = '합격 ' + GOAL.pass + '점 · 최상 ' + GOAL.best + '점';
+    $('r-story').textContent = resultStory(b);
+    $('r-previous').textContent = prev === undefined ? '' : '지난 기록 ' + prev + '점';
+    renderBites(b.bites);
     show('result', true);
-    var card = resultCard;
-    card.buttonsTimer = setTimeout(function () {
-      if (resultCard === card) $('r-btns').classList.remove('pending');
-    }, 2000);
-    renderCard(resultCard, !preview);
+    if (!preview) Snd.play('card');
     updateHud();
   }
 
-  function clearResultCard() {
-    var img = $('r-card');
-    img.onload = null;
-    img.removeAttribute('src');
-    $('r-btns').classList.add('pending');
+  // Five permanent slots, including any unused bites after the second burn.
+  // Scale the geometry with the art pen, so each painted pixel stays on the stage grid.
+  function renderBites(bites) {
+    var slots = $('result').getElementsByClassName('r-bite');
+    var template = $('r-bite').content.firstElementChild;
+    for (var i = 0; i < PARAMS.bites; i++) {
+      if (!slots[i]) $('r-previous').before(template.cloneNode(true));
+      var slot = slots[i], bite = bites[i];
+      slot.className = 'r-bite' + (bite ? ' v-' + bite.verdict : '');
+      slot.querySelector('.r-temp').textContent = bite ? Math.round(bite.P) + '°' : '-';
+      slot.querySelector('.r-points').textContent = bite ? bite.points + '점' : '';
+
+      var face = slot.querySelector('canvas'), pen = Art.pen(face.getContext('2d'));
+      pen.ctx.clearRect(0, 0, face.width, face.height);
+      if (!bite) continue;
+      var scale = face.width / L.cardCrop.w;
+      var fig = Art.figure(scale, Math.round((L.face.top.y - L.cardCrop.y) * scale));
+      fig.body.s = scale;
+      var pose = reactionPose(bite.step, 0.7, biteFaceFx(bite));
+      pose.dy = Math.round(pose.dy * scale);
+      pen.ctx.save();
+      pen.ctx.translate(face.width / 2 - L.cx, 0);
+      drawReactionFace(pen, pose, 0.7, fig);
+      drawReactionBits(pen, pose, fig);
+      pen.ctx.restore();
+    }
+  }
+
+  function resetShare() {
     $('r-share').textContent = '링크 공유';
     $('r-share-link').textContent = '';
-    if (resultCard) {
-      clearTimeout(resultCard.buttonsTimer);
-      clearTimeout(resultCard.shareTimer);
-      if (resultCard.url) URL.revokeObjectURL(resultCard.url);
-    }
-    resultCard = null;
+    if (resultShare) clearTimeout(resultShare.shareTimer);
+    resultShare = null;
   }
 
   async function shareResult() {
-    var card = resultCard;
+    var card = resultShare;
     if (!card || card.sharing) return;
     var url = location.origin + location.pathname + '#b' + card.seed;
-    var text = '라면 식히기 · 그릇 No.' + card.seed + ' · ' + card.bowl.score + '점';
+    var text = '라면 식히기 · 그릇 No.' + card.seed + ' · ' + card.score + '점';
     card.sharing = true;
     try {
       if (navigator.share) {
@@ -787,19 +807,19 @@
           await navigator.share({ title: '라면 식히기', text: text, url: url });
           return;
         } catch (e) {
-          if (e.name === 'AbortError' || resultCard !== card) return;
+          if (e.name === 'AbortError' || resultShare !== card) return;
         }
       }
       try {
         await navigator.clipboard.writeText(text + ' ' + url);
       } catch (e) {
-        if (resultCard !== card) return;
+        if (resultShare !== card) return;
         clearTimeout(card.shareTimer);
         $('r-share').textContent = '복사 실패';
         $('r-share-link').textContent = url;
         return;
       }
-      if (resultCard !== card) return;
+      if (resultShare !== card) return;
       $('r-share-link').textContent = '';
       $('r-share').textContent = '복사됨';
       clearTimeout(card.shareTimer);
@@ -809,124 +829,6 @@
     } finally {
       card.sharing = false;
     }
-  }
-
-  function preloadFonts() {
-    if (!document.fonts) return;
-    var sample = '라면 식히기 0123456789°C~-·/ 합격 최상 실패 모자람 들킴 번 점 지난 기록 동생들이 다 알았다. 너무 식혀 먹었다. 동생 하나가 눈치챘다. 아무도 눈치 못 챘다.';
-    var fonts = ['12px Galmuri11', '24px Galmuri11', '700 24px Galmuri11', '700 36px Galmuri11', '700 48px Galmuri11',
-      '15px Galmuri14', '36px Galmuri11', '72px Galmuri11', '700 144px Galmuri11',
-      '500 12px "Pretendard Variable"', '600 15px "Pretendard Variable"', '700 36px "Pretendard Variable"'];
-    // A result opened during font loading needs a fresh PNG once the faces arrive.
-    Promise.all(fonts.map(function (font) {
-      return document.fonts.load(font, sample).catch(function () {});
-    })).then(redrawResult);
-  }
-
-  function redrawResult() {
-    if (G.phase === 'result' && resultCard) renderCard(resultCard, false);
-  }
-
-  function renderCard(card, playCue) {
-    var story = resultStory(card.bowl);
-    var readout = card.bowl.bites.map(function (r) {
-      return Math.round(r.P) + '° ' + r.points + '점';
-    });
-    while (readout.length < PARAMS.bites) readout.push('-');
-    var canvas = drawCard(card, story);
-    card.pendingRender = canvas;
-    if (playCue) card.playCue = true;
-    canvas.toBlob(function (blob) {
-      if (resultCard !== card || card.pendingRender !== canvas || !blob) return;
-      card.pendingRender = null;
-      var previousUrl = card.url;
-      card.url = URL.createObjectURL(blob);
-      var img = $('r-card');
-      img.alt = [card.grade, card.recordText, card.goalText, story]
-        .concat(readout, card.previous).filter(Boolean).join(' · ');
-      img.onload = function () {
-        if (resultCard !== card) return;
-        clearTimeout(card.buttonsTimer);
-        $('r-btns').classList.remove('pending');
-        if (card.playCue) {
-          card.playCue = false;
-          Snd.play('card');
-        }
-      };
-      img.src = card.url;
-      if (previousUrl) URL.revokeObjectURL(previousUrl);
-    }, 'image/png');
-  }
-
-  function drawCard(card, story) {
-    var C = L.card, F = C.faces;
-    var png = document.createElement('canvas');
-    png.width = C.w; png.height = C.h;
-    var output = png.getContext('2d');
-    var look = getComputedStyle(document.body);
-    function token(name) { return look.getPropertyValue(name).trim(); }
-    output.imageSmoothingEnabled = false;
-    output.fillStyle = token('--panel');
-    output.fillRect(0, 0, png.width, png.height);
-    output.textAlign = 'center';
-    output.textBaseline = 'middle';
-
-    function line(value, size, ink, x, y, big, weight) {
-      var family = token(big ? '--font-big' : '--font-small');
-      output.font = (weight || token(big ? '--weight-big' : '--weight-small')) + ' ' + size + 'px ' + family;
-      output.fillStyle = token(ink);
-      output.fillText(value, x, y, png.width - 2 * F.x0);
-    }
-
-    // Space only the rows in this PNG, including the optional story and previous score.
-    var failed = card.grade.startsWith('실패'), centerX = C.cx * C.scale;
-    var heading = [
-      [card.grade, failed ? 108 : 144, failed ? '--failure' : '--primary'],
-      [card.recordText, 72, '--text'], [card.goalText, 42, '--text-2']
-    ];
-    if (story) heading.push([story, 36, '--text-2']);
-    var notes = [card.previous].filter(Boolean);
-    var used = heading.reduce(function (sum, row) { return sum + row[1]; }, F.h + 72 + 36 + notes.length * 36);
-    var gap = (png.height - used) / (heading.length + notes.length + 4), y = gap;
-    function rowCenter(height) {
-      var center = y + height / 2;
-      y += height + gap;
-      return Math.round(center);
-    }
-    heading.forEach(function (row, index) {
-      line(row[0], row[1], row[2], centerX, rowCenter(row[1]), index === 0, index === 0 ? 700 : 0);
-    });
-    var facesY = rowCenter(F.h) - F.h / 2, tempsY = rowCenter(72), pointsY = rowCenter(36);
-
-    var verdictColors = { burn: '--hot', good: '--primary', ok: '--text', cool: '--cool', cold: '--cool', lost: '--muted' };
-    for (var i = 0; i < PARAMS.bites; i++) {
-      var r = card.bowl.bites[i];
-      var x = (C.temps.x0 + i * C.temps.dx) * C.scale;
-      line(r ? Math.round(r.P) + '°' : '-', 72, r ? verdictColors[r.verdict] : '--muted', x, tempsY, true);
-      if (r) line(r.points + '점', 36, '--text-2', x, pointsY);
-    }
-
-    notes.forEach(function (note) { line(note, 36, '--text-2', centerX, rowCenter(36)); });
-
-    // Each bite's face at 0.7 s, drawn on a stage-sized canvas and cropped.
-    var face = document.createElement('canvas');
-    face.width = W; face.height = H;
-    var fp = Art.pen(face.getContext('2d')), crop = L.cardCrop;
-    fp.ctx.imageSmoothingEnabled = false;
-    for (var j = 0; j < PARAMS.bites; j++) {
-      var bite = card.bowl.bites[j];
-      var px = F.x0 + j * F.dx, py = facesY;
-      output.fillStyle = token('--face-bg');
-      output.fillRect(px, py, F.w, F.h);
-      if (!bite) continue;
-      fp.ctx.clearRect(0, 0, W, H);
-      var pose = reactionPose(bite.step, 0.7, biteFaceFx(bite));
-      drawReactionFace(fp, pose, 0.7);
-      drawReactionBits(fp, pose);
-      output.drawImage(face, crop.x, crop.y, crop.w, crop.h, px, py, F.w, F.h);
-    }
-
-    return png;
   }
 
   // ------------------------------------------------------------------ input
@@ -1335,7 +1237,7 @@
   // The boss glances down at the pot while picking and holding.
   function lookDown() { return G.phase === 'hold' || G.phase === 'pick'; }
 
-  // fig: the stage passes FIG; the comic and the result card leave it out (original size).
+  // The comic uses the original geometry. Stage and result portraits pass their own figures.
   function drawFace(p, mode, t, fx, fig) { parts.face(p, mode, { t: t, fx: fx, lookDown: lookDown(), fig: fig }); }
 
   function drawReactionFace(p, f, t, fig) {
@@ -1381,7 +1283,7 @@
         var al = p.a * (f < 0.2 ? f / 0.2 : 1 - (f - 0.2) / 0.8);
         pn.ctx.globalAlpha = clamp(al, 0, 1);
         var s = p.size + (p.k === 'inner' ? 0 : (f > 0.5 ? 1 : 0));
-        if (pass === 0) pn.R(p.x - 1, p.y - 1, s + 2, s + 2, STEAM_RIM);
+        if (pass === 0) pn.R(p.x - 1, p.y - 1, s + 2, s + 2, PAL.steam.rim);
         else pn.R(p.x, p.y, s, s, p.k === 'inner' ? PAL.steam.core : PAL.steam.base);
       }
     }
@@ -1476,12 +1378,12 @@
       var aw = window.innerWidth - left - (parseFloat(cs.paddingRight) || 0);
       var ah = window.innerHeight - top - (parseFloat(cs.paddingBottom) || 0);
       var dpr = window.devicePixelRatio || 1;
-      var k = Math.floor(Math.min(aw / W, ah / H) * dpr);
-      var integer = k / dpr >= 2;
-      var w = integer ? W * k / dpr : 360;
-      var h = integer ? H * k / dpr : 640;
-      var u = w / W;
-      var scale = integer ? 1 : Math.min(aw / w, ah / h);
+      var w = stage.offsetWidth, h = stage.offsetHeight, u = w / W;
+      var fit = Math.min(aw / w, ah / h);
+      var k = Math.floor(fit * u * dpr);
+      var snapped = k / (u * dpr);
+      var integer = snapped >= 0.9 * fit;
+      var scale = integer ? snapped : fit;
       var stageLeft = left + (aw - w * scale) / 2;
       var stageTop = top + (ah - h * scale) / 2;
       if (integer) {
@@ -1490,14 +1392,10 @@
       }
       stage.style.left = stageLeft + 'px';
       stage.style.top = stageTop + 'px';
-      stage.style.width = w + 'px';
-      stage.style.height = h + 'px';
-      stage.style.transform = integer ? '' : 'scale(' + scale + ')';
-      stage.style.setProperty('--u', u + 'px');
-      // The room continues past the stage: wall above the table line, table below.
-      document.documentElement.style.setProperty('--split', (stageTop + Art.LAYOUT.tableY * u * scale) + 'px');
-      stage.style.setProperty('--table-y', Art.LAYOUT.tableY);
-      stage.style.setProperty('--comic-px', u + 'px');
+      stage.style.transform = 'scale(' + scale + ')';
+      // Match the wall/table seam outside the stage to the scaled room.
+      document.documentElement.style.setProperty('--split', (stageTop + L.tableY * u * scale) + 'px');
+      stage.style.setProperty('--table-y', L.tableY);
       layoutMetrics = { w, h, u, dpr, k, integer, scale };
       G.stageW = w * scale;
     } catch (e) { showError(e); }
@@ -1613,7 +1511,6 @@
       setTorso: function (arms) { TORSO_ARMS = arms === 'b' ? 'b' : 'a'; if (FIG) FIG.arms = TORSO_ARMS; },
       setSteam: function (style) { STEAM_STYLE = style === 'base' ? 'base' : 'bold'; },
       get figure() { return { fig: FIG, mouth: MOUTH, hold: HOLD, blowTop: BLOW_TOP }; },
-      redrawResult: redrawResult,
       refreshStory: refreshStory,
       soundLevels: soundLevels,
       setSeed: function (n) { newBowl(n, true); },
@@ -1682,7 +1579,9 @@
 
   function start() {
     try {
-      preloadFonts();
+      Object.keys(UI).forEach(function (name) {
+        document.documentElement.style.setProperty('--' + name, UI[name]);
+      });
       bindEvents();
       layout();
       /* TEST-ONLY START */
