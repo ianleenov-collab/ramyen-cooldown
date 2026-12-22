@@ -135,18 +135,20 @@
   #blow.on::after { background: var(--cool); }
   #blow.empty::after { width: 36px; background: var(--hot-fill); }
 
-  /* The card starts one art pixel below the table. Empty rows keep their slots. */
+  /* One fixed box for every verdict. The pot stays visible through and below it. */
   #card {
-    position: absolute; left: 16px; right: 16px; text-align: center;
-    top: calc(var(--u) * (var(--table-y, 175) + 1)); height: 240px; padding: 8px 6px;
-    display: grid; grid-template-rows: 68px 34px 24px repeat(3, 18px) 20px;
-    align-items: center; align-content: space-between; pointer-events: none;
-    white-space: nowrap; color: var(--secondary);
+    position: absolute; left: 48px; right: 48px; height: 124px; padding: 4px 12px 6px;
+    top: calc(var(--u) * (var(--table-y, 175) + 1));
+    display: grid; grid-template: 56px 32px 18px / auto auto;
+    align-items: center; align-content: space-between; justify-content: space-between;
+    pointer-events: none; white-space: nowrap; color: var(--text);
+    background: color-mix(in srgb, var(--panel) 62%, transparent);
+    text-shadow: 2px 0 var(--panel), -2px 0 var(--panel), 0 2px var(--panel), 0 -2px var(--panel);
   }
-  #c-temp { font: 700 48px/68px var(--pixel); }
-  #c-verdict { font: 700 24px/32px var(--pixel); }
-  #c-amt { font: 700 16px/22px var(--pixel); }
-  #c-warn { color: var(--hot); }
+  #c-temp { font: 700 48px/56px var(--pixel); }
+  #c-amt { font: 700 36px/56px var(--pixel); text-align: right; }
+  #c-verdict { font: 700 24px/32px var(--pixel); grid-column: 1 / -1; }
+  #c-sc { text-align: right; }
 
   /* Start and result */
   .screen {
@@ -267,12 +269,10 @@
 
     <div id="card" class="hidden">
       <div id="c-temp"></div>
-      <div id="c-verdict"></div>
       <div id="c-amt"></div>
+      <div id="c-verdict"></div>
       <div id="c-cause"></div>
       <div id="c-sc"></div>
-      <div id="c-warn"></div>
-      <div id="c-tap"></div>
     </div>
 
     <div id="start" class="screen hidden">

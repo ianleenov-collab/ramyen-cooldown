@@ -372,7 +372,6 @@
     $(id).classList.toggle('hidden', !on);
     if (id === 'card') {
       $('blow').classList.toggle('hidden', on);
-      if (!on) $('c-warn').textContent = '';
     }
     if (id === 'start' || id === 'result') {
       stage.classList.toggle('screen-open',
@@ -522,7 +521,10 @@
       caught ? UI.secondary : b.score >= GOAL.best ? UI.primary : UI.text);
 
     var hint = '';
-    if (G.bowlsDone === 0) {
+    if (G.cardShown && G.phase === 'reveal') {
+      hint = (G.res.verdict === 'burn' && b.burns < PARAMS.burnLimit ? '한 번 더 들키면 실패 · ' : '') +
+        (b.done ? '눌러서 결과' : '눌러서 다음 입');
+    } else if (G.bowlsDone === 0) {
       if (G.phase === 'pick') hint = '냄비 누르면 면 말기 → 떼면 들기';
       else if (G.phase === 'hold') hint = '꾹 = 흔들어 풀기 · 후 = 식히기 · 입으로 = 먹기';
     }
@@ -693,8 +695,6 @@
     $('c-amt').className = cls;
     $('c-amt').textContent = r.points ? '+' + r.points + '점' : '0점';
     $('c-cause').textContent = r.cause || nextStepText(r.verdict);
-    $('c-warn').textContent = r.verdict === 'burn' && b.burns < PARAMS.burnLimit ? '한 번 더 들키면 실패' : '';
-    $('c-tap').textContent = b.done ? '눌러서 결과' : '눌러서 다음 입';
     show('card', true);
     updateHud();
   }
