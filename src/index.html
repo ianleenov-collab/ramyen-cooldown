@@ -206,7 +206,7 @@
   #s-rules li { padding-left: 10px; position: relative; }
   #s-rules li::before { content: ''; position: absolute; left: 0; top: 9px; width: 4px; height: 4px; background: var(--primary); }
   #s-credits { width: 100%; word-break: keep-all; text-wrap: balance; }
-  #s-credits a { color: inherit; }
+  #s-credits a { display: inline-block; padding: 12px 4px; color: inherit; }
 
   #result {
     display: grid; grid-template-columns: repeat(5, 64px); column-gap: 2px;
@@ -310,8 +310,8 @@
       </ul>
       <button id="s-go" class="btn" type="button">시작</button>
       <footer id="s-credits">
-        <div id="s-entry">패럴렉스 출품작</div>
-        <div>글꼴 Galmuri · Pretendard / AI 도구 Claude · Codex · Gemini</div>
+        <span id="s-entry">패럴렉스 출품작</span> ·
+        <a href="https://github.com/ianleenov-collab/ramyen-cooldown#readme" target="_blank" rel="noopener">작품 소개</a>
       </footer>
     </div>
 
