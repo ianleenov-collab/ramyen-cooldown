@@ -16,7 +16,7 @@ function clearInput() {
   if (G.phase === 'pick' && (holdingPick() || G.autoLift)) cancelPick();
   if (G.dragActive) releaseGrip();
   stopBlow();
-  G.kbDown = false; G.kbShake = 0; G.kbLastDir = 0;
+  G.kbDown = false;
   G.bowl.blowingNow = false; G.bowl.blowPower = 0;
   $('blow').classList.remove('on');
   Snd.loop('wind', false);
@@ -147,48 +147,35 @@ function blowUp(e) {
   }
 }
 
+// Down lifts and loosens, up eats, Space blows. Right goes on (start, next bite, result),
+// and Space on the result asks for one more bowl. Left does nothing.
+// Tab with Enter or Space still presses the buttons, as on any page.
 function onKeyDown(e) {
   Snd.init();
   var k = e.key;
-  var space = k === ' ' || k === 'Spacebar';
-  var focused = e.target.closest && e.target.closest('button, a[href]');
-  // Buttons handle their own keys. The blow button has no click, so Space on it blows as usual.
-  if ((k === 'Enter' || space) && focused && !(space && focused === $('blow'))) return;
-  if (G.phase === 'start') {
-    if (k === 'Enter' || space) { e.preventDefault(); startFromScreen(); }
-    return;
-  }
-  if (G.phase === 'result') return;
-  if (G.phase === 'ending') { if ((space || k === 'Enter') && !e.repeat) { e.preventDefault(); skipEnding(); } return; }
-  if (space) {
+  if (k === ' ' || k === 'Spacebar') {
+    var button = e.target.closest && e.target.closest('button, a[href]');
+    if (button && button !== $('blow')) return;
     e.preventDefault();
-    if (G.phase === 'reveal') { if (!e.repeat) advanceReveal(); return; }
-    if (!e.repeat && G.phase === 'hold') G.space = true;
+    if (e.repeat) return;
+    // Pressed while the noodles still come up, it blows once they are up.
+    if (G.phase === 'pick' || G.phase === 'hold') G.space = true;
+    // Not on a press that was still hurrying the ending along.
+    else if (G.phase === 'result' && performance.now() - G.resultSince > 600) $('r-new').click();
     return;
   }
-  if (G.phase === 'reveal') {
-    if (k === 'Enter') { e.preventDefault(); if (!e.repeat) advanceReveal(); }
-    return;
-  }
-  if ((G.phase === 'pick' || G.phase === 'hold') && k === 'ArrowDown') {
-    e.preventDefault();
-    if (!e.repeat) { G.kbDown = true; G.keySince = G.t; }
-    return;
-  }
-  if (G.phase === 'hold') {
-    if (k === 'ArrowLeft' || k === 'ArrowRight') {
-      e.preventDefault();
-      var dir = k === 'ArrowLeft' ? -1 : 1;
-      if (!e.repeat && dir !== G.kbLastDir) {
-        G.kbShake = Math.min(1.5, G.kbShake + 0.5);
-        G.kbLastDir = dir;
-        G.bundle.vx += dir * 120;
-        Snd.play('shake', { strength: 0.96 + 0.08 * G.kbShake / 1.5 });
-      }
-    } else if (k === 'ArrowUp' || k === 'Enter') {
-      e.preventDefault(); if (!e.repeat) eatNow();
-    }
-  }
+  if (!/^Arrow/.test(k)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (G.phase === 'pick' || G.phase === 'hold') {
+    if (k === 'ArrowDown') { G.kbDown = true; G.keySince = G.t; }
+    else if (k === 'ArrowUp') eatNow();
+  } else if (k === 'ArrowRight') goOn();
+}
+function goOn() {
+  if (G.phase === 'start') startFromScreen();
+  else if (G.phase === 'reveal') advanceReveal();
+  else if (G.phase === 'ending') skipEnding();
 }
 function onKeyUp(e) {
   var k = e.key;

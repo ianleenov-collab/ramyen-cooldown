@@ -58,7 +58,6 @@ function beginPick() {
   G.phase = 'pick';
   G.kbDown = G.autoLift = G.cardShown = false;
   G.pickId = G.finishId = null;
-  G.kbShake = G.kbLastDir = 0;
   G.faceMode = 'idle';
   restBundle();
   setBlowEnabled(false);
@@ -92,7 +91,7 @@ function doLift(id = null) {
   G.lifting = true;
   G.bundle.x = L.liftStart.x; G.bundle.y = L.liftStart.y; G.bundle.vx = 0; G.bundle.vy = MOTION.lift.vy;
   G.sway.x = 0; G.sway.v = 0; G.sway.cycle = 0;
-  G.shakeSm = 0; G.kbShake = 0;
+  G.shakeSm = 0;
   G.dragId = G.grip = G.back = null; G.dragActive = false;
   G.dropAcc = 0;
   G.swingDir = 0; G.swingTravel = 0; G.swingPeak = 0; G.lastShakeT = -1;

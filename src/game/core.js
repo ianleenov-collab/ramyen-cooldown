@@ -1,5 +1,4 @@
 // rules of the round, timing, and the one state object G.
-var ENTRY_URL = '';
 var M = window.RamenModel;
 var PARAMS = M.PARAMS;
 var TOP_SCORE = PARAMS.bites * PARAMS.points.hot.good;
@@ -7,7 +6,7 @@ var STRAND = 0.006;               // this much lost noodle shows as one falling 
 // Scene times in seconds. Springs use stiffness and damping, in art pixels.
 const MOTION = {
   grip: 0.10, release: 0.15, trail: 0.15, guard: 0.20,
-  tipRate: 14, twirlRate: 10, loosenHz: 2.5, keyDecay: 4.5,
+  tipRate: 14, twirlRate: 10, loosenHz: 2.5,
   lift: { k: 160, d: 11, vy: -200 }, hold: { k: 520, d: 36 },
   // Long throws can cross the anchor a third time with the lift damping.
   return: { k: 160, d: 14 }, sway: { k: 90, d: 6 },
@@ -76,13 +75,13 @@ var G = {
   dragId: null, dragActive: false, dragX: 0, dragY: 0, prevX: 0, grip: null,
   dragSince: 0, dragTrail: [], keySince: 0, back: null, lifting: false,
   eatFromY: HOLD.y, swingDir: 0, swingTravel: 0, swingPeak: 0, lastShakeT: -1,
-  blowIds: {}, blowCount: 0, space: false, kbDown: false, kbShake: 0,
-  kbLastDir: 0,
+  blowIds: {}, blowCount: 0, space: false, kbDown: false,
   shakeSm: 0,
   tipX: L.tipStart.x, tipY: L.tipStart.y,
   twirlA: 0,
   res: null, fx: null, revealT: 0, cardShown: false,
   ending: null,          // see startEnding
+  resultSince: 0,        // when the result came up, in page time
   faceMode: 'idle',
   shakeT: 0,
   particles: [], falls: [], splashes: [], tableBits: [], beats: [],

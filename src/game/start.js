@@ -1,4 +1,4 @@
-// the start screen: the four panel comic, the link to the contest entry, and the first bite.
+// the start screen: the four panel comic and the first bite.
 // Four 80x68 panels: served, steam, the juniors ask, he thinks. Room, pots and people are
 // drawn at panel size; the big face in panel 4 is the stage face at its original size, moved into the panel.
 function drawComic() {
@@ -31,18 +31,6 @@ function drawComic() {
       parts.comicSteam(p, { close: false });
     }
   }
-}
-
-// The entry page exists only after the game is handed in; until then the words are no link.
-function linkEntry() {
-  if (!ENTRY_URL) return;
-  var entry = $('s-entry');
-  var link = document.createElement('a');
-  link.href = ENTRY_URL;
-  link.target = '_blank';
-  link.rel = 'noopener';
-  link.textContent = entry.textContent;
-  entry.replaceChildren(link);
 }
 
 function startFromScreen() {

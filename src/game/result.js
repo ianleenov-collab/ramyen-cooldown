@@ -7,13 +7,14 @@ function gradeReason(bowl) {
 function showResult() {
   var b = G.bowl;
   G.phase = 'result';
+  G.resultSince = performance.now();
   G.faceMode = 'idle';
   setBlowEnabled(false);
   var prev = G.history[G.seed];
   G.history[G.seed] = b.score;
   G.firstBowl = false;
   resetShare();
-  resultShare = { seed: G.seed, score: b.score };
+  resultShare = { score: b.score };
   var name = M.gradeOf(b), grade = GRADES[name];
   $('r-grade').textContent = grade.name;
   $('result').classList.toggle('failed', name === 'fail');

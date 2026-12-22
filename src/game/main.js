@@ -84,7 +84,7 @@ function bindEvents() {
   stage.addEventListener('lostpointercapture', stagePointerUp);
   stage.addEventListener('pointerdown', function () { skipTap = false; resume(); }, true);
   stage.addEventListener('click', stageClick, true);
-  for (const button of [$('switch'), $('blow')]) {
+  for (const button of [$('switch'), $('blow'), $('s-comic'), $('r-share')]) {
     button.addEventListener('pointerup', () => button.blur());
     button.addEventListener('click', e => { if (e.detail || e.pointerType) button.blur(); });
   }
@@ -108,7 +108,6 @@ function bindEvents() {
   bindSwitch($('switch'));
 
   $('s-go').addEventListener('click', startFromScreen);
-  linkEntry();
   $('s-comic').addEventListener('click', function () { this.classList.add('shown'); });
   $('r-again').addEventListener('click', function () { Snd.init(); Snd.play('again'); newBowl(G.seed, true); });
   $('r-new').addEventListener('click', function () { Snd.init(); Snd.play('again'); openBowl(); });

@@ -95,7 +95,7 @@ function updatePick(dt) {
   if (holding) G.twirlA += dt * MOTION.twirlRate;
 }
 
-// Shake strength from pointer speed and arrow keys.
+// Shake strength from pointer speed.
 function swingInput(dt) {
   var raw = 0;
   if (G.dragActive) {
@@ -116,9 +116,7 @@ function swingInput(dt) {
     G.swingTravel += Math.abs(dxc);
     G.swingPeak = Math.max(G.swingPeak, raw);
   }
-  G.kbShake *= Math.exp(-dt * MOTION.keyDecay);
-  if (G.kbShake < 0.02) { G.kbShake = 0; }
-  return Math.max(raw, G.kbShake);
+  return raw;
 }
 
 function updateHold(dt) {

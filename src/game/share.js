@@ -1,4 +1,4 @@
-// the link button: hands the bowl number and the score to the phone's share sheet or the clipboard.
+// the link button: hands the score and the contest entry page to the phone's share sheet or the clipboard.
 var resultShare = null;            // the result being shared; null when another bowl has begun
 function resetShare() {
   $('r-share').textContent = '링크 공유';
@@ -10,8 +10,8 @@ function resetShare() {
 async function shareResult() {
   var card = resultShare;
   if (!card || card.sharing) return;
-  var url = location.origin + location.pathname + '#b' + card.seed;
-  var text = '라면 식히기 ' + card.score + '점 / ' + TOP_SCORE + '점';
+  var url = $('s-entry').href;
+  var text = '라면 식히기 ' + card.score + '점 / ' + TOP_SCORE + '점. 뜨거운 걸 못 먹는 형님이 라면 먹는 게임';
   card.sharing = true;
   try {
     if (navigator.share) {

@@ -68,6 +68,26 @@ function updateOrder(b) {
   Snd.play(name === 'cool' ? 'askCool' : 'askHot', { delay: 0.1 });
 }
 
+// What to do now, each with its key. The keys show only where there is a mouse.
+const HINTS = {
+  pick: [['냄비를 눌렀다 떼서 면 들기', '↓']],
+  hold: [['꾹 눌러 면 풀고', '↓'], ['위로 끌어 먹기', '↑']],
+  next: [['다음 입', '→']],
+  last: [['결과 보기', '→']]
+};
+var hintKey = '';
+function showHint(key) {
+  if (key === hintKey) return;
+  hintKey = key;
+  $('hint').replaceChildren(...(HINTS[key] || []).map(function ([words, name]) {
+    var line = document.createElement('span'), cap = document.createElement('kbd');
+    line.textContent = words;
+    cap.textContent = name;
+    line.append(cap);
+    return line;
+  }));
+}
+
 // M.eat appends to the live bowl immediately. Keep the last displayed view
 // until the card and the new view can be painted together.
 var hudView;
@@ -101,13 +121,6 @@ function updateHud() {
 
   updateOrder(live);
 
-  var hint = '';
-  if (canAdvance()) {
-    hint = b.done ? '결과 보기' : '다음 입';
-  } else if (G.firstBowl) {
-    if (G.phase === 'pick') hint = '냄비를 눌렀다 떼서 면 들기';
-    else if (G.phase === 'hold') hint = '꾹 눌러 면 풀고, 위로 끌어 먹기';
-  }
-  var hintEl = $('hint');
-  if (hintEl.textContent !== hint) hintEl.textContent = hint;
+  if (canAdvance()) showHint(b.done ? 'last' : 'next');
+  else showHint(G.firstBowl ? G.phase : '');
 }
