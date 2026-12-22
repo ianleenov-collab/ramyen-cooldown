@@ -3,13 +3,16 @@ const SOUND_GAIN = {
   wind: 0.537, blow: 0.232, lift: 2.282, shake: 2.242, eat: 1.673, drop: 5.086,
   hot4: 1.877, hot3: 7.488, hot2: 9.09, hot1: 76.038, perfect: 2.35, calm: 11.478, cool1: 17.181,
   cool2: 12.512, cool3: 3.043, cool4: 2.623, core: 1.075, card: 0.778, again: 0.62,
-  empty: 4.25, point: 1.18, pass: 0.953, fail: 0.825, askHot: 0.8, askCool: 0.8
+  empty: 4.25, point: 1.18, pass: 0.953, fail: 0.76, askHot: 0.8, askCool: 0.8,
+  scrape: 1.45, slosh: 0.98, gulp: 0.68, thud: 1.42, toss: 1.18, fall: 0.72, head: 1.4, drip: 0.85, relief: 1.5,
+  peek: 1.03, star: 0.9, best: 0.84
 };
 const SOUND_GROUPS = {
   ctrl: ['lift', 'shake', 'eat', 'drop', 'empty'],
   loop: ['wind', 'blow'],
   react: ['hot4', 'hot3', 'hot2', 'hot1', 'perfect', 'calm', 'cool1', 'cool2', 'cool3', 'cool4', 'core'],
-  ui: ['card', 'again', 'point', 'pass', 'fail', 'askHot', 'askCool']
+  ending: ['scrape', 'slosh', 'gulp', 'thud', 'toss', 'fall', 'head', 'drip', 'relief', 'fail', 'peek'],
+  ui: ['card', 'again', 'point', 'pass', 'star', 'best', 'askHot', 'askCool']
 };
 const SOUND_GROUP = Object.fromEntries(Object.entries(SOUND_GROUPS).flatMap(
   ([group, names]) => names.map(name => [name, group])
@@ -54,7 +57,7 @@ function createSoundMix(c, on, out) {
 
 // Selected takes from sound/board.html.
 // Every sound of the game, built from tones and filtered noise.
-function soundTakes(s, points) {
+function soundTakes(s, points, step) {
   const tone = (type, from, to, dur, level, at = 0) => s.source(type, from, to, dur, level, at);
   const air = (from, to, dur, level, at = 0, q = 1, shape = 'bandpass', attack = 0.012) =>
     s.source('noise', 0, 0, dur, level, at, [[from, to, q, shape]], attack);
@@ -84,6 +87,8 @@ function soundTakes(s, points) {
     tone('square', 1030, 1870, 0.18, 0.075, 0.06);
     blip(1870, 2390, 0.23, 0.24, 0.10);
   };
+  // Thin aluminium: a few tones that do not fit together, the high ones gone first.
+  const ring = (list) => list.forEach(([hz, dur, level]) => tone('sine', hz, hz * 0.985, dur, level));
   const putDown = () => {
     // Offsets from the 0.35 s reaction cue.
     metal(0.05, 0.65);
@@ -118,14 +123,49 @@ function soundTakes(s, points) {
       }
     },
     pass: () => { blip(784, 880, 0.085); blip(1047, 1175, 0.14, 0.10); },
-    fail: () => { blip(330, 247, 0.14); blip(220, 147, 0.21, 0.16); },
     card: () => { blip(392, 392, 0.075); blip(523, 523, 0.075, 0.07); tone('square', 784, 784, 0.15, 0.085, 0.14); },
     again: () => { tone('square', 659, 494, 0.085, 0.1); blip(330, 330, 0.085, 0.08); blip(523, 659, 0.14, 0.16); },
+    star: () => { blip(1047, 1047, 0.07); blip(1319, 1319, 0.07, 0.07); blip(1568, 1661, 0.2, 0.14); },
+    best: () => {
+      [392, 523, 659, 784].forEach((hz, i) => blip(hz, hz, 0.08, i * 0.075));
+      tone('square', 1047, 1047, 0.12, 0.07, 0.3); tone('square', 784, 784, 0.12, 0.05, 0.3);
+      [523, 784, 1047, 1319].forEach((hz) => blip(hz, hz, 0.5, 0.46, 0.075));
+    },
+    // The ending, in the order it is heard.
+    scrape: () => { air(420, 950, 0.16, 0.34, 0, 1.4); metal(0.02, 0.5); },
+    slosh: () => splash(0, 1),
+    gulp: () => {
+      const up = 1.14 ** (step - 1);
+      tone('triangle', 240 * up, 480 * up, 0.07, 0.24); air(900 * up, 420 * up, 0.05, 0.16, 0.06, 1.6);
+      tone('sine', 520 * up, 225 * up, step === 3 ? 0.15 : 0.09, 0.26, 0.075);
+    },
+    thud: () => {
+      tone('triangle', 245, 190, 0.09, 0.3); air(620, 260, 0.07, 0.4, 0, 0.8, 'bandpass', 0.003);
+      metal(0, 0.8); metal(0.1, 0.45); metal(0.17, 0.25);
+    },
+    toss: () => { air(420, 2100, 0.16, 0.36, 0, 0.9); tone('sine', 320, 900, 0.14, 0.1); },
+    fall: () => tone('sine', 1150, 560, 0.12, 0.1),
+    head: () => {
+      air(3900, 2300, 0.04, 0.45, 0, 0.9, 'bandpass', 0.002); tone('triangle', 345, 260, 0.1, 0.3);
+      ring([[1085, 0.42, 0.2], [1890, 0.3, 0.13], [2720, 0.16, 0.08]]);
+      metal(0.15, 0.5); metal(0.24, 0.25);
+    },
+    drip: () => { tone('sine', 640, 1500, 0.05, 0.2); tone('sine', 1500, 1250, 0.05, 0.08, 0.05); },
+    // Voices sit above 180 Hz where a phone still plays them.
+    relief: () => {
+      air(2600, 1500, 0.1, 0.34, 0, 0.9); voice('아', 235, 190, 0.5, 0.24, 0.08); air(1500, 850, 0.42, 0.12, 0.16);
+    },
+    // Wah, wah, wah, and a long one that sags. He sinks a step with each (WAH_AT).
+    fail: () => {
+      s.wah(330, 322, 0.26, 0.3, WAH_AT[0]); s.wah(311, 303, 0.26, 0.3, WAH_AT[1]); s.wah(294, 285, 0.26, 0.3, WAH_AT[2]);
+      s.wah(277, 196, 0.95, 0.32, WAH_AT[3], 3);
+    },
+    peek: () => { blip(330, 560, 0.07); },
     hot4: scream
   };
 }
 
-function playSound(mix, name, { variation = true, strength = 1, small = false, delay = 0, points = 1 } = {}) {
+function playSound(mix, name, { variation = true, strength = 1, small = false, delay = 0, points = 1, step = 1 } = {}) {
   const { c, buses } = mix;
   const group = SOUND_GROUP[name];
   const loop = group === 'loop';
@@ -189,6 +229,28 @@ function playSound(mix, name, { variation = true, strength = 1, small = false, d
       finish(node, start + dur + 0.01);
       end = Math.max(end, start + dur);
     },
+    // A muted horn: the filter opens and closes `opens` times while the note sags.
+    wah(from, to, dur, amount, delay, opens = 1) {
+      const start = t + delay, node = c.createOscillator(), filter = c.createBiquadFilter(), envelope = c.createGain();
+      node.type = 'sawtooth';
+      node.frequency.setValueAtTime(from * pitch, start);
+      node.frequency.exponentialRampToValueAtTime(to * pitch, start + dur);
+      filter.type = 'bandpass'; filter.Q.value = 2.2;
+      filter.frequency.setValueAtTime(420, start);
+      for (let i = 0; i < opens; i++) {
+        const each = dur / opens;
+        filter.frequency.exponentialRampToValueAtTime(1500 - 250 * i, start + (i + 0.35) * each);
+        filter.frequency.exponentialRampToValueAtTime(420, start + (i + 1) * each);
+      }
+      envelope.gain.setValueAtTime(0.0001, start);
+      envelope.gain.linearRampToValueAtTime(amount, start + 0.025);
+      envelope.gain.setValueAtTime(amount, start + dur * 0.7);
+      envelope.gain.linearRampToValueAtTime(0.0001, start + dur);
+      node.connect(filter); filter.connect(envelope); envelope.connect(bus);
+      node.start(start);
+      finish(node, start + dur + 0.01);
+      end = Math.max(end, start + dur);
+    },
     wobble(hz, depth) {
       const oscillator = c.createOscillator();
       const gain = c.createGain();
@@ -201,9 +263,9 @@ function playSound(mix, name, { variation = true, strength = 1, small = false, d
     }
   };
 
-  soundTakes(s, points)[name]();
+  soundTakes(s, points, step)[name]();
 
-  if (group === 'react') {
+  if (group === 'react' || group === 'ending') {
     const gain = buses.loop.gain;
     gain.cancelScheduledValues(t);
     gain.setValueAtTime(MINUS_6_DB, t);
@@ -224,6 +286,7 @@ function playSound(mix, name, { variation = true, strength = 1, small = false, d
 }
 
 const POINT_GAP = 0.09;
+const WAH_AT = [0, 0.3, 0.6, 0.9];
 const Snd = {
   mix: null, on: true, loops: {}, last: {}, playedAt: {},
   init() {
@@ -246,6 +309,10 @@ const Snd = {
   rest() {
     const c = this.mix && this.mix.c;
     if (c && c.state === 'running') c.suspend().catch(() => {});
+  },
+  // A new bowl cuts what is left of the last ending.
+  ending(on) {
+    if (this.mix) this.mix.buses.ending.gain.setTargetAtTime(on ? 1 : 0, this.mix.c.currentTime, 0.012);
   },
   play(name, options = {}) {
     const when = G.t + (options.delay || 0);

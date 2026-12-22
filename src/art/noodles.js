@@ -123,4 +123,4 @@ parts.bundle = function (p, o) {
 parts.fallingNoodle = function (p, f) {
   p.R(f.x, f.y, 1, f.len, PAL.noodle.base); p.R(f.x + 1, f.y + 1, 1, f.len - 1, PAL.noodle.shade);
 };
-parts.splash = function (p, s) { p.R(s.x, s.y, 1, 1, s.col); };
+parts.splash = function (p, s) { p.R(s.x, s.y, s.size || 1, s.size || 1, s.col); };

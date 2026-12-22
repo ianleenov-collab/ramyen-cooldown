@@ -43,11 +43,34 @@ function frame(now) {
   try {
     var dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
     lastT = now;
-    // The start and result screens cover the stage: nothing to move or paint.
-    if (G.paused || !dt || G.phase === 'start' || G.phase === 'result') return;
+    // The start and result screens cover the stage. Only the small picture on the result moves.
+    if (G.paused || !dt || G.phase === 'start') return;
+    if (G.phase === 'result') { drawResultPicture(resultT += reduceMotion ? 0 : dt); return; }
     update(dt);
     render();
   } catch (e) { showError(e); }
+}
+
+// One button for sound and buzz. Each press changes one of them: both, sound only, none, buzz only.
+const SWITCH_STEPS = [[true, true], [true, false], [false, false], [false, true]];
+function bindSwitch(button) {
+  let step = 0;
+  function label() {
+    button.setAttribute('aria-label', '소리 ' + (Snd.on ? '켬' : '끔') + ', ' + (CAN_BUZZ ? '진동 ' : '흔들림 ') + (Buzz.on ? '켬' : '끔'));
+    $('w-sound').classList.toggle('off', !Snd.on);
+    $('w-buzz').classList.toggle('off', !Buzz.on);
+  }
+  label();
+  button.addEventListener('click', function () {
+    step = (step + 1) % SWITCH_STEPS.length;
+    const [sound, buzz] = SWITCH_STEPS[step], felt = buzz && !Buzz.on;
+    Snd.init();
+    if (sound !== Snd.on) Snd.setOn(sound);
+    Buzz.on = buzz;
+    if (felt) Buzz.hit(30);
+    label();
+  });
+  button.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 }
 
 function bindEvents() {
@@ -57,7 +80,7 @@ function bindEvents() {
   stage.addEventListener('pointercancel', stagePointerUp);
   stage.addEventListener('lostpointercapture', stagePointerUp);
   stage.addEventListener('pointerdown', resume, true);
-  for (const button of [$('snd'), $('blow')]) {
+  for (const button of [$('switch'), $('blow')]) {
     button.addEventListener('pointerup', () => button.blur());
     button.addEventListener('click', e => { if (e.detail || e.pointerType) button.blur(); });
   }
@@ -78,13 +101,7 @@ function bindEvents() {
   bl.addEventListener('lostpointercapture', blowUp);
   bl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
-  $('snd').addEventListener('click', function (e) {
-    Snd.init();
-    Snd.setOn(!Snd.on);
-    $('snd').setAttribute('aria-label', Snd.on ? '소리 켬' : '소리 끔');
-    $('snd').classList.toggle('off', !Snd.on);
-  });
-  $('snd').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  bindSwitch($('switch'));
 
   $('s-go').addEventListener('click', startFromScreen);
   if (ENTRY_URL) {

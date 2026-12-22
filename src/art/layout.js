@@ -40,6 +40,11 @@ var LAYOUT = {
   // Reaction bits are clipped to this box; result portraits crop a slightly taller one.
   faceClip: { x: 40, y: 20, w: 100, h: 95 },
   portraitCrop: { y: 20, w: 100 },
+  // Small picture on the result screen: head top, table line and pot opening of each ending.
+  resultPicture: {
+    scale: 0.54, duck: 8, sweat: { x: 18, y: 6 },
+    fail: { head: 22, table: 44 }, pass: { head: 2, table: 54, pot: 38 }, best: { head: 17, table: 56, pot: 26 }
+  },
   room: {
     seamGap: 30, railY: 150,
     window: { x: 8, y: 50 },

@@ -63,7 +63,9 @@ function drawHudIcon(canvas, icon, color) {
 function paintVerdict(box, icon, verdict) {
   var tone = TONE[verdict];
   box.style.color = UI[tone ? tone.ink : 'secondary'];
-  drawHudIcon(icon, tone && tone.sign || '', box.style.color);
+  var sign = tone && tone.sign || '';
+  drawHudIcon(icon, sign, box.style.color);
+  icon.classList.toggle('hidden', !sign);
 }
 
 function updateBiteCells(b, caught) {
@@ -142,8 +144,5 @@ function updateHud() {
     else if (G.phase === 'hold') hint = '꾹 눌러 면 풀고, 위로 끌어 먹기';
   }
   var hintEl = $('hint');
-  if (hintEl.textContent !== hint) {
-    hintEl.textContent = hint;
-    hintEl.dataset.phase = G.phase;
-  }
+  if (hintEl.textContent !== hint) hintEl.textContent = hint;
 }

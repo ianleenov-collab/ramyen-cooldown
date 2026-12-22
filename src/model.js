@@ -32,13 +32,13 @@
     // start temps
     surfOffset: -2, coreOffset: 1,
     // breath
-    breathUse: 0.20, breathRecover: 0.70,
+    breathUse: 0.28, breathRecover: 0.90,
     blowBase: 0.50, blowGain: 0.50,
     // shake
     shakeSpeed: 600, shakeMax: 1.5, shakeTau: 0.15,
     // heat exchange
     sizeBase: 1.6, sizePerA: 3, sizeMin: 0.7, sizeMax: 1.4,
-    airBase: 0.008, airBlow: 0.155, airShake: 0.002,
+    airBase: 0.008, airBlow: 0.175, airShake: 0.002,
     scBase: 0.005, scGain: 1.15,
     scToSurf: 0.6, coreAir: 0.08,
     // losses

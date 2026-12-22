@@ -71,6 +71,7 @@ function stagePointerDown(e) {
   if (e.target.closest && e.target.closest('button')) return;
   Snd.init();
   if (G.phase === 'reveal') { advanceReveal(); return; }
+  if (G.phase === 'ending') { skipEnding(); return; }
   if (G.t + 1e-9 < G.guardUntil || (G.phase !== 'pick' && G.phase !== 'hold')) return;
   G.fingers.set(e.pointerId, e);
   try { stage.setPointerCapture(e.pointerId); } catch (x) {}
@@ -151,6 +152,7 @@ function onKeyDown(e) {
     return;
   }
   if (G.phase === 'result') return;
+  if (G.phase === 'ending') { if ((space || k === 'Enter') && !e.repeat) { e.preventDefault(); skipEnding(); } return; }
   if (space) {
     e.preventDefault();
     if (G.phase === 'reveal') { if (!e.repeat) advanceReveal(); return; }

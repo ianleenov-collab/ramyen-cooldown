@@ -31,10 +31,12 @@ function newBowl(seed, skipStart) {
   resetShare();
   G.seed = seed;
   G.bowl = M.createBowl(seed);
+  Snd.ending(false);
   writeHash(seed);
   resetVisuals();
   G.tableBits = [];
   $('chip').classList.remove('crossed');
+  $('star').classList.remove('crossed');
   show('result', false);
   if (skipStart) {
     show('start', false);
@@ -154,6 +156,10 @@ function showCard() {
       $('chip').classList.add('crossed');
       Snd.play('pass', { delay: r.points * POINT_GAP + 0.02 });
     }
+    if (!b.burns && b.score >= PARAMS.best && b.score - r.points < PARAMS.best) {
+      $('star').classList.add('crossed');
+      Snd.play('star', { delay: r.points * POINT_GAP + 0.02 });
+    }
   }
 }
 
@@ -163,8 +169,8 @@ function startReaction() {
   G.faceMode = 'reaction';
   Snd.play(G.fx.coreHot ? 'core' : r.step);
   if (r.verdict === 'burn') {
-    if (r.step === 'hot4' && !reduceMotion) G.fx.shakeDuration = MOTION.shake + MOTION.extraShake * G.fx.intensity;
-    try { if (navigator.vibrate) navigator.vibrate([30, 40, 60]); } catch (e) {}
+    if (r.step === 'hot4' && !Buzz.still()) G.fx.shakeDuration = MOTION.shake + MOTION.extraShake * G.fx.intensity;
+    Buzz.hit([30, 40, 60]);
   }
 }
 
@@ -177,6 +183,6 @@ function advanceReveal() {
   G.guardUntil = G.t + MOTION.guard;
   G.shakeT = 0;
   cv.style.translate = '';
-  if (G.bowl.done) showResult();
+  if (G.bowl.done) endBowl();
   else { G.faceMode = 'idle'; beginPick(); }
 }

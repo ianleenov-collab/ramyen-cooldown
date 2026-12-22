@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const test = process.argv.includes('--test');
 // Files of one group share one scope and run in this order.
-const ART = ['palette', 'layout', 'pen', 'room', 'noodles', 'boss', 'comic', 'icons', 'effects'].map((f) => `art/${f}.js`);
-const GAME = ['core', 'sound', 'hud', 'flow', 'result', 'input', 'particles', 'update', 'draw'].map((f) => `game/${f}.js`);
+const ART = ['palette', 'layout', 'pen', 'room', 'noodles', 'boss', 'comic', 'icons', 'ending', 'effects'].map((f) => `art/${f}.js`);
+const GAME = ['core', 'sound', 'buzz', 'hud', 'flow', 'result', 'input', 'particles', 'update', 'draw', 'beats', 'ending'].map((f) => `game/${f}.js`);
 if (test) GAME.push('test_hooks.js');
 GAME.push('game/main.js');
 

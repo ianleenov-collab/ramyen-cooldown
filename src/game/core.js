@@ -67,7 +67,7 @@ function rnd(a, b) { return a + (b - a) * Math.random(); }
 
 // ------------------------------------------------------------------ state
 var G = {
-  phase: 'start',        // start | pick | hold | reveal | result
+  phase: 'start',        // start | pick | hold | reveal | ending | result
   bowl: null, seed: 0, history: {},
   firstBowl: true,       // hints and labels show until one bowl is finished
   t: 0,
@@ -84,7 +84,7 @@ var G = {
   res: null, revealT: 0, cardShown: false,
   faceMode: 'idle',
   shakeT: 0,
-  particles: [], falls: [], splashes: [], tableBits: [],
+  particles: [], falls: [], splashes: [], tableBits: [], beats: [],
   acc: { surf: 0, inner: 0, pot: 0 },
   dropAcc: 0, dropSide: 1,
   paused: false

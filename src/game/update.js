@@ -169,7 +169,8 @@ function updateReveal(dt) {
 }
 
 function shakeScreen() {
-  if (G.phase === 'reveal' && G.fx.shakeDuration) {
+  if (G.phase === 'ending') cv.style.translate = '0 ' + 2 * Math.round(beatPush()) + 'px';
+  else if (G.phase === 'reveal' && G.fx.shakeDuration) {
     G.shakeT = Math.max(0, G.fx.shakeDuration - (G.revealT - G.fx.reactionAt));
     var amp = G.shakeT > 0 ? 1 + G.fx.intensity : 0;       // art pixels, two screen pixels each
     var jolt = function () { return 2 * Math.round(rnd(-amp, amp)) + 'px'; };
@@ -188,12 +189,13 @@ function update(dt) {
   if (G.phase === 'hold') {
     if (updateHold(dt)) return;
   } else {
-    Snd.loop('blow', false);
+    if (G.phase !== 'ending') Snd.loop('blow', false);
     $('blow').style.setProperty('--b', b.B.toFixed(3));
     G.shakeSm = 0;
   }
 
   if (G.phase === 'reveal') updateReveal(dt);
+  if (G.phase === 'ending') updateEnding(dt);
   shakeScreen();
   emitSteam(dt);
   updateParticles(dt);

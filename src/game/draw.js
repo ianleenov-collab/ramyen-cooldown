@@ -101,6 +101,7 @@ function render() {
   var b = G.bowl, p = stagePen;
   ctx.imageSmoothingEnabled = false;
   parts.room(p);
+  if (G.phase === 'ending') { drawEnding(p); return; }
   var mode = G.faceMode;
   if (G.phase === 'start' || G.phase === 'result') mode = 'idle';
   var pose = G.phase === 'reveal' ? reactionPose(G.res.step, G.revealT, G.fx) : null;

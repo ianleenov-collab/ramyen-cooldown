@@ -29,6 +29,7 @@ https://ramyen-cooldown.vercel.app/
 | 면 풀기 | 화면 꾹 누르기 | ↓ 꾹 누르기 |
 | 식히기 | 후 버튼 | Space |
 | 먹기 | 위로 끌어 올리기 | Enter |
+| 소리, 진동 켜고 끄기 | 오른쪽 위 버튼 | |
 
 ## 화면
 

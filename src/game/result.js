@@ -18,6 +18,7 @@ function showResult() {
   var grade = M.gradeOf(b);
   $('r-grade').textContent = GRADE_NAME[grade];
   $('result').classList.toggle('failed', grade === 'fail');
+  $('result').classList.toggle('best', grade === 'best');
   $('r-reason').textContent = gradeReason(b);
   $('r-value').textContent = b.score + '점';
   $('r-max').textContent = '/ ' + TOP_SCORE + '점';
@@ -25,8 +26,34 @@ function showResult() {
   $('r-previous').textContent = prev === undefined ? '' : '지난번 ' + prev + '점';
   renderBites(b.bites);
   show('result', true);
-  Snd.play(grade === 'fail' ? 'fail' : 'card');
+  if (RESULT_SOUND[grade]) Snd.play(RESULT_SOUND[grade]);
   updateHud();
+  drawResultPicture(resultT = reduceMotion ? 1 : 0);
+}
+
+// How the bowl ended, small: the pot on his head, the empty pot, or only his eyes over the table.
+const RESULT_SOUND = { pass: 'card', best: 'best' };       // a failed bowl has had its sound
+var resultT = 0;
+function drawResultPicture(t) {
+  var picture = $('r-picture'), p = Art.pen(picture.getContext('2d'));
+  var w = picture.width, h = picture.height, grade = M.gradeOf(G.bowl), P = L.resultPicture;
+  var place = { fail: P.fail, pass: P.pass, best: P.best }[grade], pose = grade === 'fail' ? failPose(1) : smilePose(1), dy = 0;
+  if (grade === 'fail') dy = t % 2.6 > 2.2 ? P.duck : 0;
+  else dy = hops(t % 1.3 - 0.5, [[0.2, 1]]);
+  pose.dy = 0;
+  p.R(0, 0, w, h, UI['panel-2']);
+  p.ctx.save();
+  p.ctx.beginPath(); p.ctx.rect(0, 0, w, place.table); p.ctx.clip();
+  p.ctx.translate(w / 2 - L.cx, dy);
+  var fig = Art.figure(P.scale, place.head);
+  fig.body.s = P.scale;
+  drawReactionFace(p, pose, 1, fig);
+  p.ctx.restore();
+  p.R(0, place.table, w, 1, PAL.table.edge);
+  p.R(0, place.table + 1, w, h, PAL.table.base);
+  if (grade === 'fail') parts.drop(p, { x: w / 2 + P.sweat.x, y: place.head + dy + P.sweat.y });
+  else if (grade === 'pass') parts.smallPot(p, { x: w / 2, y: place.pot });
+  else parts.smallPot(p, { x: w / 2, y: place.pot + dy + hops(t - 0.3, [[0.14, 3], [0.09, 1]]) - Math.round(260 * Math.max(0, 0.3 - t)), flip: true });
 }
 
 // Five permanent slots, including any unused bites after the second burn.
@@ -44,7 +71,7 @@ function renderBites(bites) {
     slot.querySelector('.r-points').textContent = !bite ? '' : bite.verdict === 'lost' ? '흘림 0점' : bite.points + '점';
     slot.querySelector('.r-points').style.color = bite ? UI[pointInk(bite)] : '';
 
-    var face = slot.querySelector('canvas'), pen = Art.pen(face.getContext('2d'));
+    var face = slot.querySelector('canvas:not(.r-sign)'), pen = Art.pen(face.getContext('2d'));
     pen.ctx.clearRect(0, 0, face.width, face.height);
     if (!bite) continue;
     var scale = face.width / L.portraitCrop.w;

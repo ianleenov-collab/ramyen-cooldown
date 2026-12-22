@@ -83,7 +83,8 @@ function held(hold, release) {
   return { blowing: b.blowingNow, first };
 }
 rule('불기 시작한 1초에 5°C 넘게 떨어지지 않음', held(1, 0).first < 5, held(1, 0).first.toFixed(1));
-rule('숨을 다 쓰면 버튼을 뗐다 눌러야 다시 붊', held(4.5, 0).blowing && !held(10, 0).blowing && held(10, 0.5).blowing);
+rule('숨 한 번은 3초 넘고 4초 안 됨', held(3, 0).blowing && !held(4, 0).blowing);
+rule('숨을 다 쓰면 버튼을 뗐다 눌러야 다시 붊', !held(10, 0).blowing && held(10, 0.5).blowing);
 rule('오래 기다려도 뜨겁게를 맞출 수 있음', bowls.every((b0, i) => {
   const b = M.createBowl(10000 + i);
   for (let t = 0; t < 600; t++) M.coolBowl(b, 1);
@@ -142,7 +143,7 @@ const strip = (s) => s.replace(/^[\s\d·,/+~=→()]+|[\s\d·,/+~=→()]+$/g, '')
 const shown = new Set();
 const body = html.slice(html.indexOf('<body')).replace(/<script[\s\S]*?<\/script>/g, '');
 for (const m of body.matchAll(/>([^<>]*[가-힣][^<>]*)</g)) shown.add(strip(m[1].trim()));
-const hidden = /setAttribute\('aria-label'|syllable\(|vowel ===|showError|'오류 '|양은냄비|var count = /;
+const hidden = /setAttribute\('aria-label'|syllable\(|voice\(|vowel ===|showError|'오류 '|양은냄비|var count = /;
 for (const f of files) {
   for (const line of js[f].split('\n')) {
     if (hidden.test(line)) continue;

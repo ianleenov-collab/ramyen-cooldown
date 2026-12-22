@@ -44,6 +44,18 @@ function exposeHooks() {
     get figure() { return { fig: FIG, mouth: MOUTH, hold: HOLD, blowTop: BLOW_TOP }; },
     soundLevels: soundLevels,
     setSeed: function (n) { newBowl(n, true); },
+    // test only: eat the whole bowl at these temperatures (hot ones and cool ones in turn), then end it
+    finish: function (hot, cool) {
+      newBowl(10013, true);
+      var b = G.bowl, left = { hot: hot.slice(), cool: cool.slice() };
+      while (!b.done) {
+        M.startPick(b); b.aTarget = b.size; M.liftBite(b);
+        b.S = b.C = left[b.orders[b.biteIndex]].shift();
+        M.eat(b);
+      }
+      endBowl();
+    },
+    buzz: Buzz, result: function (sec) { drawResultPicture(resultT += sec); },
     // test only: run the loop for `sec` seconds in 1/60 steps (works when rAF is throttled)
     tick: function (sec) {
       if (G.paused) return G.phase;
