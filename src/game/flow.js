@@ -1,6 +1,6 @@
 // one bowl from the first pick to the last verdict card.
 function parseHash() {
-  var m = /^#b(\d{5})(&|$)/.exec(location.hash || '');
+  var m = /^#b([1-9]\d{4})(&|$)/.exec(location.hash || '');
   return m ? parseInt(m[1], 10) : 0;
 }
 function randomSeed() { return 10000 + Math.floor(Math.random() * 90000); }
@@ -20,9 +20,9 @@ function resetVisuals() {
   G.cardShown = false;
   Snd.loop('blow', false); Snd.loop('wind', false);
   G.shakeSm = 0; G.kbShake = 0;
-  G.faceMode = 'idle'; G.res = null; G.preview = null; G.shakeT = 0;
+  G.faceMode = 'idle'; G.res = null; G.shakeT = 0;
   G.particles = []; G.falls = []; G.splashes = [];
-  G.acc = { surf: 0, inner: 0, pot: 0, drop: 0 };
+  G.acc = { surf: 0, inner: 0, pot: 0 };
   G.dropAcc = 0; G.dropSide = 1;
   show('card', false);
 }
@@ -128,15 +128,14 @@ function biteFaceFx(res) {
   var coreHot = !!res.cause;
   var reactionAt = coreHot ? MOTION.burst : MOTION.reaction;
   return {
-    // Absolute amount eaten relative to an average bite, including any spilled strands.
+    // Reactions grow with the noodles left on the chopsticks, against an average bite.
     k: clamp(res.a / PARAMS.biteSize, 0.4, 1.4),
     coreHot: coreHot, reactionAt: reactionAt,
     cardAt: MOTION.card, nextAt: MOTION.next
   };
 }
 
-
-function showCard(restore = false) {
+function showCard() {
   var r = G.res, b = G.bowl;
   G.cardShown = true;
   paintVerdict($('card'), $('c-sign'), r.verdict);
@@ -149,9 +148,9 @@ function showCard(restore = false) {
   $('c-cause').textContent = r.cause || '시킨 온도 ' + bandText(r.order);
   show('card', true);
   updateHud();
-  if (!restore && r.points) {
+  if (r.points) {
     Snd.play('point', { points: r.points });
-    if (!G.preview && b.score >= GOAL.pass && b.score - r.points < GOAL.pass) {
+    if (b.score >= PARAMS.pass && b.score - r.points < PARAMS.pass) {
       $('chip').classList.add('crossed');
       Snd.play('pass', { delay: r.points * POINT_GAP + 0.02 });
     }
@@ -169,26 +168,15 @@ function startReaction() {
   }
 }
 
+// The hint for the next bite appears at the moment a press starts to count.
+function canAdvance() { return G.phase === 'reveal' && G.cardShown && G.revealT + 1e-9 >= G.fx.nextAt; }
+
 function advanceReveal() {
-  if (G.phase !== 'reveal' || !G.cardShown || G.revealT + 1e-9 < G.fx.nextAt) return;
+  if (!canAdvance()) return;
   show('card', false);
   G.guardUntil = G.t + MOTION.guard;
   G.shakeT = 0;
   cv.style.translate = '';
-  if (G.preview) {
-    Object.assign(G, G.preview);
-    G.preview = null;
-    if (G.phase === 'reveal') {
-      // Restore the actual bite without replaying its sound or vibration.
-      if (G.cardShown) showCard(true);
-      return;
-    }
-    show('start', G.phase === 'start');
-    show('result', G.phase === 'result');
-    setBlowEnabled(G.phase === 'hold');
-    updateHud();
-    return;
-  }
   if (G.bowl.done) showResult();
   else { G.faceMode = 'idle'; beginPick(); }
 }

@@ -36,7 +36,7 @@ function edgeTip(bd, a, c, side, stretch) { return Art.bundleTip(bd, a, c, side,
 function drawBundle(p) {
   var b = G.bowl, bd = G.bundle;
   parts.bundle(p, { x: bd.x, y: bd.y, a: b.a, c: b.c, shake: G.shakeSm, t: G.t, sway: G.sway.x,
-    dropSide: G.dropSide, dropStretch: Math.min(1, G.dropAcc / 0.006) });
+    dropSide: G.dropSide, dropStretch: Math.min(1, G.dropAcc / STRAND) });
 }
 
 // Steam look stays as tuned: fade in over the first 20 % of life, one pixel larger after half.
@@ -69,7 +69,7 @@ function reactionPose(step, t, fx) {
   // that same beat for calm chewing, so both bursts start at 0.55 s.
   f.startled = fx.coreHot && age >= 0 && age < m.startled;
   f.burstAge = t - m.burst;
-  if (step === 'good' || step === 'perfect') {
+  if (step === 'calm' || step === 'perfect') {
     if (t < m.open) f.mode = 'open';
     else if (age < 0) {
       f.mode = 'chew';
@@ -78,7 +78,7 @@ function reactionPose(step, t, fx) {
       f.mode = 'idle';
       f.gulp = Math.round(5 * k * Math.sin(age * Math.PI / m.gulp));
     } else {
-      if (step === 'perfect' && t < m.chewAgain) f.mode = 'good';
+      if (step === 'perfect' && t < m.chewAgain) f.mode = 'calm';
       f.dy = Math.round((1 + k) * Math.sin(Math.PI * clamp((age - m.gulp) / m.nod, 0, 1)));
     }
   } else if (age < 0) f.mode = 'chew';
@@ -108,7 +108,7 @@ function render() {
   else drawFace(p, mode, G.t, null, FIG);
   parts.pot(p, { mound: potMound(), offset: pose && pose.potOffset });
   for (var j = 0; j < G.tableBits.length; j++) parts.tableBit(p, G.tableBits[j]);
-  // pot-level steam behind the bundle
+  // Steam lies behind the noodles while they are wound, and in front once they are lifted.
   if (b) {
     if (G.phase === 'pick') {
       drawParticles(p);

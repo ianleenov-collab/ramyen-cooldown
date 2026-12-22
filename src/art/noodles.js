@@ -53,11 +53,15 @@ parts.windingNoodles = function (p, o) {
 
 function knotAmount(c) { return clamp((c - 0.60) / 0.20, 0, 1); }
 
+// Half the width of the held noodles: a tight knot is narrow, a loose fan wide.
+function bundleHalf(c) { return 3 + (1 - c) * 22; }
+function bundleLength(a, c) { return (30 + a * 95) * (1 - 0.5 * knotAmount(c)); }
+
 // End of an outer strand; also where a dropped noodle starts.
 function bundleTip(bd, a, c, side, stretch, sway) {
   return {
-    x: bd.x + side * (3 + (1 - c) * 22) + sway,
-    y: bd.y + (30 + a * 95) * (1 - 0.5 * knotAmount(c)) + 14 * stretch * (1 - c)
+    x: bd.x + side * bundleHalf(c) + sway,
+    y: bd.y + bundleLength(a, c) + 14 * stretch * (1 - c)
   };
 }
 
@@ -66,9 +70,7 @@ function bundleTip(bd, a, c, side, stretch, sway) {
 parts.bundle = function (p, o) {
   var bd = o, a = o.a, c = o.c, shakeI = o.shake, t = o.t, N = PAL.noodle;
   var n = Math.min(40, Math.round(6 + a * 60));
-  var half = 3 + (1 - c) * 22;
-  var knot = knotAmount(c);
-  var len = (30 + a * 95) * (1 - 0.5 * knot);
+  var half = bundleHalf(c), len = bundleLength(a, c), knot = knotAmount(c);
   var segs = 10, segLen = len / segs;
   var sway = o.sway;
   // strands

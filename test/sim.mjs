@@ -1,13 +1,81 @@
+// How often each way of playing passes. A guard against a trick that always wins, not a measure of fun.
 import M from '../src/model.js';
-// 놀이 방식별 합격·최상 비율과 외운 박자·기다리기 요령 점검
-const P=M.PARAMS;let R=1;const rnd=()=>{R=(R*16807)%2147483647;return R/2147483647};
-const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),dt=1/60;
-function bite(b,ctl){M.startPick(b);for(let i=0;i<48;i++)M.updatePick(b,dt,true);M.liftBite(b);let t=0,sh=0;while(t<20){const o=ctl(t,b);if(o.eat)break;const g=cl((b.c-P.dropLoose)/(P.dropTight-P.dropLoose),0,1),w=o.shake?Math.min(1.1,.95*P.dropStart*g):0;sh+=(w-sh)*(1-Math.exp(-dt/P.shakeTau));M.step(b,dt,{blowing:!!o.blow,shakeI:sh});t+=dt;}M.eat(b);return t;}
-function run(mk,n=300){let s=0,f=0,pass=0,best=0,time=0,lost=0,pt=[0,0,0,0];for(let i=0;i<n;i++){const b=M.createBowl(9000+i);while(!b.done)time+=bite(b,mk(b))+1.2;const fail=b.burns>=2;s+=fail?0:b.score;f+=fail;pass+=!fail&&b.score>=8;best+=!fail&&b.score>=12;b.bites.forEach(x=>{pt[x.points]++;lost+=x.verdict==='lost'});}const q=x=>(x/n*100).toFixed(0).padStart(3)+'%';return {avg:s/n,txt:`평균 ${(s/n).toFixed(1)} 합격${q(pass)} 최상${q(best)} 들킴끝${q(f)} 떨어짐/판 ${(lost/n).toFixed(1)} 시간 ${(time/n).toFixed(0)}초`};}
-// aim = { hot, cool }: the temperature this player eats at for each order
-const read=(aim,err)=>b=>{const tg=aim[b.orders[b.biteIndex]]+(rnd()*2-1)*err;let on=true,stop=null;const loose=rnd()*.15+.42;return (t,b)=>{if(b.lock||b.B<.03)on=false;else if(b.B>.5)on=true;const sh=b.c>loose&&t<2.6;if(stop===null&&t>.3&&M.perceived(b)<=tg)stop=t;return stop!==null?{eat:t>=stop+.35}:{shake:sh,blow:!sh&&on};};};
-for(const e of [4,7,10]){R=77;console.log('지시대로 ±'+e,run(read({hot:77,cool:64},e)).txt);}
-for(const [k,a] of [['지시 무시·항상 중간',70],['지시 무시·항상 뜨겁게',77],['지시 무시·항상 식혀서',64]]){R=77;console.log(k,run(read({hot:a,cool:a},7)).txt);}
-let best={avg:-1},wait={avg:-1};for(let L=0;L<=2.5;L+=.5)for(let B=0;B<=2.5;B+=.25)for(const g of [.2,1.5,3]){R=5;const T=L+B+g,x=run(()=>{const j=(rnd()-.5)*.3;return t=>({shake:t<L,blow:t>=L&&t<L+B+j,eat:t>=T+j})},60);if(x.avg>best.avg)best={...x,k:[L,B,T]};}
-for(let T=3;T<14;T+=.5){R=5;const x=run(()=>t=>({eat:t>=T}),60);if(x.avg>wait.avg)wait={...x,k:T};}
-console.log('외운 박자',best.k.join('/'),best.txt);console.log('안 불고 기다림',wait.k,wait.txt);
+
+const P = M.PARAMS, DT = 1 / 60;
+const BETWEEN = 1.2;           // seconds from one bite to the next pick: verdict card and tap
+let seed = 1;
+const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+// play(t, bowl) returns { press, blow, eat } for this moment.
+function playBite(bowl, play) {
+  M.startPick(bowl);
+  for (let i = 0; i < P.pickTime * 60 + 12; i++) M.updatePick(bowl, DT, true);
+  M.liftBite(bowl);
+  let t = 0, shake = 0;
+  while (t < 25 && bowl.a >= 0.004) {
+    const now = play(t, bowl);
+    if (now.eat) break;
+    const wanted = now.press ? Math.min(1.1, 0.95 * M.spillStart(bowl.c)) : 0;
+    shake += (wanted - shake) * (1 - Math.exp(-DT / P.shakeTau));
+    M.step(bowl, DT, { blowing: !!now.blow, shakeI: shake });
+    t += DT;
+  }
+  M.eat(bowl);
+  for (let s = 0; s < BETWEEN; s += DT) { M.coolBowl(bowl, DT); M.recoverBreath(bowl, DT); }
+  return t;
+}
+
+function run(player, bowls = 300, from = 10000) {
+  const sum = { score: 0, pass: 0, best: 0, burnt: 0, lost: 0, bites: 0, time: 0 };
+  for (let i = 0; i < bowls; i++) {
+    const bowl = M.createBowl(from + i);
+    while (!bowl.done) sum.time += playBite(bowl, player(bowl)) + BETWEEN;
+    const grade = M.gradeOf(bowl);
+    sum.score += bowl.score;
+    sum.pass += grade !== 'fail';
+    sum.best += grade === 'best';
+    sum.burnt += bowl.burns >= P.burnLimit;
+    sum.lost += bowl.bites.filter((bite) => bite.verdict === 'lost').length;
+    sum.bites += bowl.bites.length;
+  }
+  const part = (n, of = bowls) => (100 * n / of).toFixed(0).padStart(3) + '%';
+  return { avg: sum.score / bowls, text: `평균 ${(sum.score / bowls).toFixed(1)}점 합격${part(sum.pass)} 최상${part(sum.best)} 앗 뜨거 2번${part(sum.burnt)} 흘린 입${part(sum.lost, sum.bites)} 한 판 ${(sum.time / bowls).toFixed(0)}초` };
+}
+
+// Loosens first, then blows, and eats when the noodles feel like aim[order] give or take error °C.
+function reader(aim, error, slow = 0) {
+  return (bowl) => {
+    const target = aim[bowl.orders[bowl.biteIndex]] + (random() * 2 - 1) * error;
+    const looseEnough = 0.42 + random() * 0.15;
+    let blow = true, decided = null;
+    return (t, b) => {
+      if (b.lock || b.B < 0.03) blow = false;
+      else if (b.B > 0.5) blow = true;
+      const press = b.c > looseEnough && t < 2.6 + slow;
+      if (decided === null && t > 0.3 && M.perceived(b) <= target) decided = t;
+      return decided !== null ? { eat: t >= decided + 0.35 } : { press, blow: !press && blow && t >= slow };
+    };
+  };
+}
+const show = (name, player) => { seed = 77; console.log(name, run(player).text); };
+const ORDERED = { hot: 77, cool: 60 };
+for (const error of [4, 7, 10]) show(`지시대로 ±${error}°C`, reader(ORDERED, error));
+show('지시대로 ±7°C, 2초 늦게 시작', reader(ORDERED, 7, 2));
+for (const [name, aim] of [['중간', 69], ['뜨겁게', 77], ['식혀서', 60]]) show(`지시 무시, 항상 ${name}`, reader({ hot: aim, cool: aim }, 7));
+
+// Fixed timing without looking: search the best one, then score it on bowls the search did not use.
+const rhythm = (loosen, blow, end) => () => {
+  const slip = (random() - 0.5) * 0.3;
+  return (t) => ({ press: t < loosen, blow: t >= loosen && t < loosen + blow + slip, eat: t >= end + slip });
+};
+function bestOf(options) {
+  let top = { avg: -1 };
+  for (const o of options) { seed = 5; const r = run(rhythm(...o), 60); if (r.avg > top.avg) top = { avg: r.avg, o }; }
+  seed = 5;
+  return top.o.map((n) => +n.toFixed(2)).join('/') + '초 ' + run(rhythm(...top.o), 600, 20000).text;
+}
+const timings = [], waits = [];
+for (let loosen = 0; loosen <= 2.5; loosen += 0.5) for (let blow = 0; blow <= 2.5; blow += 0.25) for (const rest of [0.2, 1.5, 3]) timings.push([loosen, blow, loosen + blow + rest]);
+for (let end = 3; end < 20; end += 0.5) waits.push([0, 0, end], [2.5, 0, end]);
+console.log('외운 박자', bestOf(timings));
+console.log('안 불고 기다리기', bestOf(waits));

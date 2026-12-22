@@ -3,10 +3,10 @@ var FA = LAYOUT.face;
 function eyeOf(side) { return side < 0 ? FA.eyeL : FA.eyeR; }
 
 // Broad shoulders, neck and chest line, centred on mouth.x. They stay still during the nod.
-// Shoulder rows [y, half width] run down to LAYOUT.body.bottom; the widest one is LAYOUT.body.
+// Shoulder rows [y, half width] run down to LAYOUT.chestBottom.
 var SHOULDER_ROWS = [[100, 32], [104, 38], [110, 42]];
 parts.shoulders = function (p, o) {
-  var s = o.tint, mx = FA.mouth.x, bottom = LAYOUT.body.bottom;
+  var s = o.tint, mx = FA.mouth.x, bottom = LAYOUT.chestBottom;
   SHOULDER_ROWS.forEach(function (r) { p.mid(mx, r[1], r[0], bottom - r[0], s.base); });
   p.mid(mx, 21, 86, 18, s.shade);         // neck in the chin's shadow
   p.mid(mx, 21, 97, 7, s.base);
@@ -181,7 +181,7 @@ var MOUTHS = {
     p.R(mx - 6, my - 3, 12, 9, M); p.R(mx - 5, my - 4, 10, 1, M);
     p.R(mx - 5, my - 3, 10, 2, PAL.white); p.R(mx - 3, my + 2, 6, 3, PAL.tongue.open);
   },
-  // Opens and closes ten times a second.
+  // Switches between open and closed ten times a second.
   chew: function (p, mx, my, o) {
     var M = PAL.mouth.base;
     if (Math.floor(o.t * 10) % 2) { p.R(mx - 5, my - 2, 10, 4, M); p.R(mx - 4, my - 2, 8, 1, PAL.white); }
@@ -219,23 +219,23 @@ parts.mouth = function (p, o) {
 // mode -> part variants and tint. A pair [left, right] gives each side its own variant.
 // puff: cheek puff size, a number or { base, perK } scaled by fx.k.
 var FACES = {
-  idle: { family: 'base', tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'frown' },
-  open: { family: 'base', tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'open' },
-  blow: { family: 'base', tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'pucker', puff: 6 },
-  chew: { family: 'base', tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'chew' },
-  hot1: { family: 'hot', tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: ['squint', 'stare'], mustache: 'rest', mouth: 'oSmall' },
-  hot2: { family: 'hot', tint: 'hot2', crease: 'flat', cheeks: 'blush', brow: 'angry', eyes: 'squint', mustache: 'rest', mouth: 'o' },
-  hot3: { family: 'hot', tint: 'hot3', crease: 'raised', cheeks: 'flush', brow: 'angry', eyes: 'clench', mustache: 'rest', mouth: 'pant' },
+  idle: { tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'frown' },
+  open: { tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'open' },
+  blow: { tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'pucker', puff: 6 },
+  chew: { tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: 'stare', mustache: 'rest', mouth: 'chew' },
+  hot1: { tint: 'base', crease: 'flat', cheeks: null, brow: 'angry', eyes: ['squint', 'stare'], mustache: 'rest', mouth: 'oSmall' },
+  hot2: { tint: 'hot2', crease: 'flat', cheeks: 'blush', brow: 'angry', eyes: 'squint', mustache: 'rest', mouth: 'o' },
+  hot3: { tint: 'hot3', crease: 'raised', cheeks: 'flush', brow: 'angry', eyes: 'clench', mustache: 'rest', mouth: 'pant' },
   // Until the red flood reaches the face (fx.red false), hot4 keeps the normal skin.
-  hot4: { family: 'hot', tint: 'hot4', crease: 'raised', cheeks: 'flush', brow: 'wide', eyes: 'wide', mustache: 'rest', mouth: 'scream',
+  hot4: { tint: 'hot4', crease: 'raised', cheeks: 'flush', brow: 'wide', eyes: 'wide', mustache: 'rest', mouth: 'scream',
     beforeFlood: { tint: 'base', crease: 'flat', cheeks: null } },
-  good: { family: 'good', tint: 'base', crease: null, cheeks: 'blush', brow: 'level', eyes: 'smile', mustache: 'rest', mouth: 'grin' },
-  perfect: { family: 'good', tint: 'base', crease: null, cheeks: 'glow', brow: 'level', eyes: 'smileBig', mustache: 'up', mouth: 'grinBig',
+  calm: { tint: 'base', crease: null, cheeks: 'blush', brow: 'level', eyes: 'smile', mustache: 'rest', mouth: 'grin' },
+  perfect: { tint: 'base', crease: null, cheeks: 'glow', brow: 'level', eyes: 'smileBig', mustache: 'up', mouth: 'grinBig',
     puff: { base: 3, perK: 3 } },
-  cool1: { family: 'cool', tint: 'base', crease: 'flat', cheeks: null, brow: ['raised', 'angry'], eyes: 'stare', mustache: 'tilt', mouth: 'chewSlow' },
-  cool2: { family: 'cool', tint: 'base', crease: 'flat', cheeks: null, brow: 'level', eyes: 'line', mustache: 'droop', mouth: 'flat' },
-  cool3: { family: 'cool', tint: 'cool3', crease: 'flat', cheeks: null, brow: 'flat', eyes: 'droop', mustache: 'rest', mouth: 'flat' },
-  cool4: { family: 'cool', tint: 'cool4', crease: 'flat', cheeks: null, brow: 'flat', eyes: 'lineLong', mustache: 'rest', mouth: 'line' }
+  cool1: { tint: 'base', crease: 'flat', cheeks: null, brow: ['raised', 'angry'], eyes: 'stare', mustache: 'tilt', mouth: 'chewSlow' },
+  cool2: { tint: 'base', crease: 'flat', cheeks: null, brow: 'level', eyes: 'line', mustache: 'droop', mouth: 'flat' },
+  cool3: { tint: 'cool3', crease: 'flat', cheeks: null, brow: 'flat', eyes: 'droop', mustache: 'rest', mouth: 'flat' },
+  cool4: { tint: 'cool4', crease: 'flat', cheeks: null, brow: 'flat', eyes: 'lineLong', mustache: 'rest', mouth: 'line' }
 };
 // Hidden-heat bite: the first beat freezes the eyes wide on any face.
 var STARTLED = { brow: 'wide', eyes: 'wide' };
@@ -287,12 +287,12 @@ parts.reactionFace = function (p, fx, o) {
   var fig = o.fig || null;
   parts.face(p, fx.mode, { t: o.t, fx: fx, lookDown: o.lookDown, fig: fig });
   if (fx.flood > 0 && fx.flood < 1) {
-    var B = LAYOUT.body;
-    var bottom = fig ? figY(fig.body, B.bottom) : B.bottom, top = fig ? figY(fig.head, FA.top.y) : FA.top.y;
+    var chest = LAYOUT.chestBottom;
+    var bottom = fig ? figY(fig.body, chest) : chest, top = fig ? figY(fig.head, FA.top.y) : FA.top.y;
     var height = Math.round((bottom - top) * fx.flood);
     p.ctx.save();
     p.ctx.beginPath();
-    p.ctx.rect(fig ? 0 : B.x, bottom - height, fig ? W : B.w, height);
+    p.ctx.rect(0, bottom - height, W, height);
     p.ctx.clip();
     parts.face(p, fx.mode, { t: 0, fx: Object.assign({}, fx, { red: true }), lookDown: o.lookDown, fig: fig });
     p.ctx.restore();

@@ -19,7 +19,7 @@ PAL.pot = { dark: '#8a6420', dent: '#b8862a', shade: '#c99a30', base: '#e0b43c',
   hole: PAL.table.edge, scrape: PAL.table.edge };
 PAL.soup = { deep: '#b04522', base: '#c9542b' };
 PAL.noodle = { dark: '#c4922f', shade: '#d9a93f', mid: '#e8c050', base: '#f6d36b', light: '#fbe59a' };
-PAL.chopstick = { shade: '#a07a50', base: '#c69c6d', light: '#d3ab7c' };
+PAL.chopstick = { shade: '#a07a50', base: '#c69c6d'};
 PAL.steam = { base: '#f4f8ff', core: PAL.white };
 PAL.wind = { shade: '#cfe0f5', base: '#e9f2ff' };
 PAL.zone = { idle: PAL.white, active: '#ffd24a' };

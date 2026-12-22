@@ -1,14 +1,14 @@
 // every sound is made here; no audio files.
 const SOUND_GAIN = {
   wind: 0.537, blow: 0.232, lift: 2.282, shake: 2.242, eat: 1.673, drop: 5.086,
-  hot4: 1.877, hot3: 7.488, hot2: 9.09, hot1: 76.038, perfect: 2.35, good: 11.478, cool1: 17.181,
+  hot4: 1.877, hot3: 7.488, hot2: 9.09, hot1: 76.038, perfect: 2.35, calm: 11.478, cool1: 17.181,
   cool2: 12.512, cool3: 3.043, cool4: 2.623, core: 1.075, card: 0.778, again: 0.62,
   empty: 4.25, point: 1.18, pass: 0.953, fail: 0.825, askHot: 0.8, askCool: 0.8
 };
 const SOUND_GROUPS = {
   ctrl: ['lift', 'shake', 'eat', 'drop', 'empty'],
   loop: ['wind', 'blow'],
-  react: ['hot4', 'hot3', 'hot2', 'hot1', 'perfect', 'good', 'cool1', 'cool2', 'cool3', 'cool4', 'core'],
+  react: ['hot4', 'hot3', 'hot2', 'hot1', 'perfect', 'calm', 'cool1', 'cool2', 'cool3', 'cool4', 'core'],
   ui: ['card', 'again', 'point', 'pass', 'fail', 'askHot', 'askCool']
 };
 const SOUND_GROUP = Object.fromEntries(Object.entries(SOUND_GROUPS).flatMap(
@@ -104,7 +104,7 @@ function soundTakes(s, points) {
     perfect: () => { syllable('우', 75, 123, 0, 0.29); syllable('아', 123, 113, 0.10); syllable('우', 113, 68, 0.20, 0.28); blip(470, 595, 0.15, 0.28, 0.082); },
     askHot: () => { blip(392, 392, 0.06); blip(587, 587, 0.09, 0.08); },
     askCool: () => { blip(587, 587, 0.06); blip(392, 392, 0.09, 0.08); },
-    good: () => { syllable('우', 99, 122); syllable('우', 122, 101, 0.10, 0.19); },
+    calm: () => { syllable('우', 99, 122); syllable('우', 122, 101, 0.10, 0.19); },
     cool1: () => { syllable('우', 88, 129); syllable('아', 129, 168, 0.1, 0.15); },
     cool2: () => { syllable('우', 125, 102); syllable('우', 102, 68, 0.11, 0.15); },
     cool3: putDown,
@@ -239,6 +239,13 @@ const Snd = {
   setOn(on) {
     this.on = on;
     if (this.mix) this.mix.master.gain.value = on ? 1 : 0;
+    // Held sounds stop here; the next frame starts them again if they are still wanted.
+    Object.keys(this.loops).forEach((name) => this.loop(name, false));
+  },
+  // Leaving the page cuts every sound at once, also one that has just begun.
+  rest() {
+    const c = this.mix && this.mix.c;
+    if (c && c.state === 'running') c.suspend().catch(() => {});
   },
   play(name, options = {}) {
     const when = G.t + (options.delay || 0);
@@ -248,7 +255,7 @@ const Snd = {
     (G.soundLog || (G.soundLog = [])).push([+when.toFixed(4), name, options.points || options.strength || 1]);
     if (G.soundLog.length > 400) G.soundLog.shift();
     /* TEST-ONLY END */
-    if (this.mix) {
+    if (this.mix && this.on) {
       // A stalled frame can compress game time into a much shorter audio interval.
       const now = this.mix.c.currentTime + (options.delay || 0);
       if (now - this.playedAt[name] < 0.08) return;

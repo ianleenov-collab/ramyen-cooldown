@@ -48,55 +48,22 @@ function drawComic() {
   }
 }
 
-// [grade, reason]
-function resultGrade(bowl) {
-  if (bowl.burns >= PARAMS.burnLimit) return ['실패', '앗 뜨거 ' + bowl.burns + '번'];
-  if (bowl.score < GOAL.pass) return ['실패', (GOAL.pass - bowl.score) + '점 모자람'];
-  if (bowl.score < GOAL.best) return ['합격', ''];
-  return bowl.burns ? ['합격', '앗 뜨거 ' + bowl.burns + '번'] : ['최상', ''];
-}
-
 // HUD canvases keep their slots. Only repaint pixels when their icon changes.
 var biteCells = document.querySelectorAll('#hud .bite');
 var caughtFaces = document.querySelectorAll('#hud .caught');
-var HUD_ICONS = {
-  blank: [],
-  flame: ['..o..', '.oo.o', 'ooooo', 'oo.oo', '.ooo.'],
-  snow: ['o.o.o', '.ooo.', 'ooooo', '.ooo.', 'o.o.o'],
-  dash: ['.....', '.....', 'ooooo', '.....', '.....'],
-  flame7: ['...o...', '...oo..', '.o.oo.o', '.oooooo', 'ooooooo', 'ooo.ooo', '.oo.oo.'],
-  snow7: ['o..o..o', '.o.o.o.', '..ooo..', 'ooooooo', '..ooo..', '.o.o.o.', 'o..o..o'],
-  face: [
-    '...###...', '.##ooo##.', '.#ooooo#.', '#ooooooo#', '#o#ooo#o#',
-    '#ooooooo#', '#o#####o#', '.#oomoo#.', '..#####..'
-  ],
-  caught: [
-    '...###...', '.##ooo##.', '.#ooooo#.', '##o#o#o##', '#o#ooo#o#',
-    '##o#o#o##', '#o#####o#', '.#oomoo#.', '..#####..'
-  ],
-  star: ['..o..', '.ooo.', 'ooooo', '.ooo.', 'o...o'],
-  hollow: ['..o..', '.o.o.', 'o...o', '.o.o.', 'o...o']
-};
 function drawHudIcon(canvas, icon, color) {
   var key = icon + (color || '');
   if (canvas.dataset.icon === key) return;
   canvas.dataset.icon = key;
-  var pen = canvas.getContext('2d');
-  pen.clearRect(0, 0, canvas.width, canvas.height);
-  var palette = { '#': UI.panel, o: color, m: UI['hot-fill'] };
-  HUD_ICONS[icon].forEach(function (row, y) {
-    for (var x = 0; x < row.length; x++) {
-      if (row[x] === '.') continue;
-      pen.fillStyle = palette[row[x]];
-      pen.fillRect(x, y, 1, 1);
-    }
-  });
+  var pen = Art.pen(canvas.getContext('2d'));
+  pen.ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (icon) pen.sprite(Art.ICONS[icon], { '#': UI.panel, o: color, m: UI['hot-fill'] }, 0, 0);
 }
 
 function paintVerdict(box, icon, verdict) {
   var tone = TONE[verdict];
   box.style.color = UI[tone ? tone.ink : 'secondary'];
-  drawHudIcon(icon, tone && tone.sign ? tone.sign + '7' : 'blank', box.style.color);
+  drawHudIcon(icon, tone && tone.sign || '', box.style.color);
 }
 
 function updateBiteCells(b, caught) {
@@ -104,12 +71,12 @@ function updateBiteCells(b, caught) {
     var bite = b.bites[i];
     var burnt = bite && bite.verdict === 'burn';
     var current = !b.done && i === b.biteIndex && b.phase !== 'reveal';
-    var cls = 'bite' + (bite ? ' eaten p' + bite.points + (burnt ? ' burnt' : '') : current ? ' current' : '');
+    var cls = 'bite' + (bite ? ' eaten' : current ? ' current' : '');
     if (cell.className === cls) return;
     cell.className = cls;
     cell.style.setProperty('--gain', (burnt ? 100 : bite ? bite.points * 100 / 3 : 0) + '%');
     cell.style.setProperty('--gain-color', burnt ? UI['hot-fill'] : UI.primary);
-    drawHudIcon(cell, burnt ? 'flame' : bite && !bite.points ? 'dash' : 'blank', burnt ? UI.text : UI.secondary);
+    drawHudIcon(cell, burnt ? 'smallFlame' : bite && !bite.points ? 'dash' : '', burnt ? UI.text : UI.secondary);
   });
   caughtFaces.forEach(function (face, j) {
     var used = j < caught;
@@ -150,7 +117,7 @@ function updateHud() {
   var b = hudView, hud = $('hud'), caught = b.burns;
   var n = b.phase === 'reveal' || b.phase === 'result' ? b.biteIndex : Math.min(b.biteIndex + 1, PARAMS.bites);
   var points = b.score + '점';
-  var count = n + '/' + PARAMS.bites + '입, ' + points + ', 합격 ' + GOAL.pass + '점';
+  var count = n + '/' + PARAMS.bites + '입, ' + points + ', 합격 ' + PARAMS.pass + '점';
   if (hud.getAttribute('aria-label') !== count) hud.setAttribute('aria-label', count);
 
   if ($('score').textContent !== points) $('score').textContent = points;
@@ -158,17 +125,17 @@ function updateHud() {
   hud.classList.toggle('chewing', waiting);
   hud.classList.toggle('revealed', b.phase === 'reveal' && !!G.res.points);
   hud.classList.toggle('first', G.firstBowl);
-  hud.classList.toggle('passed', b.score >= GOAL.pass);
+  hud.classList.toggle('passed', M.gradeOf(b) !== 'fail');
   $('bar').style.setProperty('--record', 100 * b.score / TOP_SCORE + '%');
-  hud.style.setProperty('--pass', 100 * GOAL.pass / TOP_SCORE);
-  hud.style.setProperty('--best', 100 * GOAL.best / TOP_SCORE);
+  hud.style.setProperty('--pass', 100 * PARAMS.pass / TOP_SCORE);
+  hud.style.setProperty('--best', 100 * PARAMS.best / TOP_SCORE);
   drawHudIcon($('star'), caught ? 'hollow' : 'star',
-    caught ? UI.secondary : b.score >= GOAL.best ? UI.primary : UI.text);
+    caught ? UI.secondary : b.score >= PARAMS.best ? UI.primary : UI.text);
 
   updateOrder(live);
 
   var hint = '';
-  if (G.cardShown && G.phase === 'reveal') {
+  if (canAdvance()) {
     hint = b.done ? '결과 보기' : '다음 입';
   } else if (G.firstBowl) {
     if (G.phase === 'pick') hint = '냄비를 눌렀다 떼서 면 들기';

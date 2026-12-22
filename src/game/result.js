@@ -1,27 +1,31 @@
 // result screen and sharing.
-function showResult(preview) {
+const GRADE_NAME = { fail: '실패', pass: '합격', best: '최상' };
+// Why the grade is not higher; empty when the score already says it.
+function gradeReason(bowl) {
+  if (bowl.burns >= PARAMS.burnLimit || (bowl.burns && bowl.score >= PARAMS.best)) return '앗 뜨거 ' + bowl.burns + '번';
+  return bowl.score < PARAMS.pass ? (PARAMS.pass - bowl.score) + '점 모자람' : '';
+}
+function showResult() {
   var b = G.bowl;
   G.phase = 'result';
   G.faceMode = 'idle';
   setBlowEnabled(false);
   var prev = G.history[G.seed];
-  if (!preview) {
-    G.history[G.seed] = b.score;
-    G.firstBowl = false;
-  }
+  G.history[G.seed] = b.score;
+  G.firstBowl = false;
   resetShare();
   resultShare = { seed: G.seed, score: b.score };
-  var [grade, reason] = resultGrade(b);
-  $('r-grade').textContent = grade;
-  $('result').classList.toggle('failed', grade === '실패');
-  $('r-reason').textContent = reason;
+  var grade = M.gradeOf(b);
+  $('r-grade').textContent = GRADE_NAME[grade];
+  $('result').classList.toggle('failed', grade === 'fail');
+  $('r-reason').textContent = gradeReason(b);
   $('r-value').textContent = b.score + '점';
   $('r-max').textContent = '/ ' + TOP_SCORE + '점';
-  $('r-goal').textContent = '합격 ' + GOAL.pass + '점, 최상은 앗 뜨거 없이 ' + GOAL.best + '점';
+  $('r-goal').textContent = '합격 ' + PARAMS.pass + '점, 최상은 앗 뜨거 없이 ' + PARAMS.best + '점';
   $('r-previous').textContent = prev === undefined ? '' : '지난번 ' + prev + '점';
   renderBites(b.bites);
   show('result', true);
-  if (!preview) Snd.play(grade === '실패' ? 'fail' : 'card');
+  Snd.play(grade === 'fail' ? 'fail' : 'card');
   updateHud();
 }
 

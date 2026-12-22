@@ -2,8 +2,8 @@
 var ENTRY_URL = '';
 var M = window.RamenModel;
 var PARAMS = M.PARAMS;
-var GOAL = { pass: 8, best: 12 };                        // points out of 15
 var TOP_SCORE = PARAMS.bites * PARAMS.points.hot.good;
+var STRAND = 0.006;               // this much lost noodle shows as one falling strand
 // Scene times in seconds. Springs use stiffness and damping, in art pixels.
 const MOTION = {
   grip: 0.10, release: 0.15, trail: 0.15, guard: 0.20,
@@ -29,7 +29,8 @@ const ORDERS = {
   cool: '식혀서'
 };
 function bandText(order) { return M.bandOf(order).join('~') + '°C'; }
-// Text and sign show the temperature. Points, cells and bar show the score, always in gold.
+// Text and sign show the temperature. Points, cells and bar show the score:
+// gold for a full bite, plain for 1, grey for 0.
 const TONE = {
   burn: { ink: 'hot', sign: 'flame' },
   good: { ink: 'warm' },
@@ -84,7 +85,7 @@ var G = {
   faceMode: 'idle',
   shakeT: 0,
   particles: [], falls: [], splashes: [], tableBits: [],
-  acc: { surf: 0, inner: 0, pot: 0, drop: 0 },
+  acc: { surf: 0, inner: 0, pot: 0 },
   dropAcc: 0, dropSide: 1,
   paused: false
 };

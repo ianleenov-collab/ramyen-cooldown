@@ -11,7 +11,7 @@ function emitSteam(dt) {
       size: Math.random() < 0.4 ? 2 : 1, a: 0.28 * potHeat + 0.05, k: 'pot' });
   }
   if (G.phase === 'hold') {
-    var half = 3 + (1 - b.c) * 22;
+    var half = Art.bundleHalf(b.c);
     var rates = M.steamRates(b);
     var heat = rates.surf.heat;
     A.surf += rates.surf.rate * dt;

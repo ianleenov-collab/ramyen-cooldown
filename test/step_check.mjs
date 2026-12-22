@@ -5,7 +5,7 @@ var P = model.PARAMS;
 // order, temperature -> face step, verdict, points. Edges of every band.
 var rows = [
   ['hot', 95, 'hot4', 'burn', 0], ['hot', 88, 'hot3', 'burn', 0], ['hot', 81, 'hot3', 'burn', 0],
-  ['hot', 80, 'hot2', 'good', 3], ['hot', 73, 'hot2', 'good', 3], ['hot', 72, 'good', 'ok', 1], ['hot', 65, 'good', 'ok', 1],
+  ['hot', 80, 'hot2', 'good', 3], ['hot', 73, 'hot2', 'good', 3], ['hot', 72, 'calm', 'ok', 1], ['hot', 65, 'calm', 'ok', 1],
   ['hot', 64, 'cool1', 'cool', 0], ['hot', 60, 'cool1', 'cool', 0], ['hot', 59, 'cool2', 'cool', 0], ['hot', 55, 'cool2', 'cool', 0],
   ['hot', 54, 'cool3', 'cold', 0], ['hot', 44, 'cool4', 'cold', 0],
   ['cool', 89, 'hot4', 'burn', 0], ['cool', 81, 'hot3', 'burn', 0],

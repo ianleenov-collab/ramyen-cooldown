@@ -125,7 +125,6 @@ function start() {
     });
     /* TEST-ONLY START */
     exposeHooks();
-    if (location.search === '?sheet') { showSheet(); return; }
     /* TEST-ONLY END */
     bindEvents();
     layout();

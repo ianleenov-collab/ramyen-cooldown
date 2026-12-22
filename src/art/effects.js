@@ -58,7 +58,7 @@ parts.reactionBits = function (p, f, o) {
   if (fig) { p.ctx.translate(0, f.dy); p = scaledPen(p, fig.head); }
   var m = FA.mouth, x = m.x, y = m.y + (fig ? 0 : f.dy);
   var age = f.age, k = f.k, step = f.step;
-  var duration = (step === 'good' || step === 'perfect') ? 0.14 : 0.35;
+  var duration = (step === 'calm' || step === 'perfect') ? 0.14 : 0.35;
   var hanging = step === 'cool4';
   var count = hanging ? 3 : 2 + Math.round(3 * k);
   for (var i = 0; i < count; i++) {
@@ -118,5 +118,5 @@ parts.mouthZone = function (p, o) {
 
 root.RamenArt = {
   PAL: PAL, LAYOUT: LAYOUT, parts: parts, pen: pen,
-  figure: figure, figurePoint: figPoint, bundleTip: bundleTip
+  figure: figure, figurePoint: figPoint, bundleTip: bundleTip, bundleHalf: bundleHalf, pix: pix, ICONS: ICONS
 };

@@ -16,8 +16,7 @@ var LAYOUT = {
     earL: { x: 60, y: 65 }, earR: { x: 120, y: 65 }, top: { x: 90, y: 29 },
     headHalf: 28                   // head spans mouth.x +/- 28 (62..118)
   },
-  // Shoulder box. The hot4 flush rises inside it.
-  body: { x: 48, w: 84, bottom: 122 },
+  chestBottom: 122,              // the hot4 flush rises from here
   hold: HOLD,
   pot: { x: W / 2, y: POT_Y, bottom: 294, rimRx: 56, rimRy: 9 },
   // Input and play anchors.
@@ -40,11 +39,11 @@ var LAYOUT = {
   },
   // Reaction bits are clipped to this box; result portraits crop a slightly taller one.
   faceClip: { x: 40, y: 20, w: 100, h: 95 },
-  portraitCrop: { x: 40, y: 20, w: 100, h: 106 },
+  portraitCrop: { y: 20, w: 100 },
   room: {
     seamGap: 30, railY: 150,
-    window: { x: 8, y: 50, w: 34, h: 40 },
-    shelf: { x: 138, y: 112, w: 38 }
+    window: { x: 8, y: 50 },
+    shelf: { x: 138, y: 112 }
   },
   sticks: {
     // Held: [tip dx, end dx, end dy] for each stick, ends trail to the lower right.

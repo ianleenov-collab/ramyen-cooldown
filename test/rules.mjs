@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const src = fileURLToPath(new URL('../src/', import.meta.url));
 const text = (f) => readFileSync(src + f, 'utf8').replace(/\r\n/g, '\n');
@@ -26,9 +27,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const number = (name) => Number((allJs.match(new RegExp(name + '\\s*[:=]\\s*([\\d.]+)')) || [])[1]);
 
 // ---- 게임
-const goal = allJs.match(/GOAL = \{ pass: (\d+), best: (\d+) \}/) || [];
 rule('한 그릇 5입', P.bites === 5);
-rule('15점 만점, 합격 8점(절반), 최상 12점', P.points.hot.good * P.bites === 15 && goal[1] === '8' && goal[2] === '12');
+rule('15점 만점, 합격 8점(절반), 최상 12점', P.points.hot.good * P.bites === 15 && P.pass === 8 && P.best === 12);
+const grade = (score, burns) => M.gradeOf({ score, burns });
+rule('앗 뜨거 2번은 점수가 높아도 실패, 최상은 앗 뜨거 없이',
+  grade(9, 2) === 'fail' && grade(7, 0) === 'fail' && grade(8, 1) === 'pass' && grade(11, 0) === 'pass' && grade(12, 1) === 'pass' && grade(12, 0) === 'best');
 rule('앗 뜨거는 81°C부터, 2번이면 실패', P.burnFrom === 81 && P.burnLimit === 2);
 rule('뜨겁게 73~80, 식혀서 55~64', same(M.bandOf('hot'), [73, 80]) && same(M.bandOf('cool'), [55, 64]));
 const bowls = Array.from({ length: 300 }, (_, i) => M.createBowl(10000 + i));
@@ -45,7 +48,27 @@ function eatAt(temp, share, order) {
   b.S = b.C = temp;
   return M.eat(b).points;
 }
-rule('점수는 온도 하나만(양은 무관)', [50, 60, 68, 77, 85].every((t) => ['hot', 'cool'].every((o) => eatAt(t, 1, o) === eatAt(t, 0.6, o))));
+rule('점수는 온도 하나만, 반 넘게 흘린 입만 0점', [50, 60, 68, 77, 85].every((t) => ['hot', 'cool'].every((o) =>
+  eatAt(t, 1, o) === eatAt(t, 0.5, o) && eatAt(t, 0.49, o) === 0)));
+// Someone who loosens for 4 s and then keeps blowing: how long each order takes and lasts.
+function follow(seed, index, order) {
+  const b = M.createBowl(seed), [low, high] = M.bandOf(order), dt = 1 / 60;
+  b.biteIndex = index;
+  M.startPick(b); b.aTarget = b.size; M.liftBite(b);
+  let t = 0, blow = true, from = null, share = 0;
+  while (Math.round(M.perceived(b)) >= low && t < 40) {
+    if (from === null && Math.round(M.perceived(b)) <= high) { from = t; share = b.a / b.size; }
+    if (b.lock || b.B < 0.03) blow = false;
+    else if (b.B > 0.6) blow = true;
+    M.step(b, dt, { blowing: t >= 4 && blow, shakeI: t < 4 ? Math.min(1.1, 0.95 * M.spillStart(b.c)) : 0 });
+    t += dt;
+  }
+  return { stay: t - from, share };
+}
+const followed = ['hot', 'cool'].map((o) => bowls.slice(0, 100).flatMap((_, i) => [0, 1, 2].map((n) => follow(10000 + i, n, o))));
+const usual = (list) => list.map((r) => r.stay).sort((a, b) => a - b)[Math.floor(list.length / 2)];
+rule('시킨 온도를 맞추는 동안 면이 저절로 흘러내리지 않음', followed.flat().every((r) => r.share > 0.9));
+rule('계속 불어도 시킨 온도에 2초 넘게 머묾', followed.every((list) => usual(list) > 2), followed.map((list) => usual(list).toFixed(1)).join(' '));
 rule('오래 기다려도 뜨겁게를 맞출 수 있음', bowls.every((b0, i) => {
   const b = M.createBowl(10000 + i);
   for (let t = 0; t < 600; t++) M.coolBowl(b, 1);
@@ -62,6 +85,18 @@ rule('김의 색 고정', /PAL\.steam = \{ base: '#f4f8ff', core: PAL\.white \}/
 function STEAM() {
   return [[1, 71, 0, 0], [0.78, 44.57, 0, 0], [0.62, 29.18, 0, 0], [0.44, 15.72, 0, 0], [0.24, 5.55, 0, 0], [0.15, 2.5, 0, 0], [0.64, 30.92, 0.36, 15.91]];
 }
+
+// ---- 손대지 않기로 한 그림과 조작: 코드 지문. 사용자가 바꾸라고 했을 때만 아래 값을 고침
+const fn = (file, name) => { const s = js[file], i = s.indexOf(name); return i < 0 ? '' : s.slice(i, s.indexOf('\n}', i)); };
+const mark = (...parts) => (parts.every(Boolean) ? createHash('sha256').update(parts.join('').replace(/\s+/g, '')).digest('hex').slice(0, 12) : 'missing');
+const LOCKED = {
+  '형님 얼굴과 몸': [mark(js['art/boss.js']), 'c1f05cd8fbe1'],
+  '김': [mark(fn('game/particles.js', 'function emitSteam'), fn('game/particles.js', 'function updateParticles'), fn('game/draw.js', 'function drawParticles'),
+    M.steamRates.toString()), '3fc5e3cf4766'],
+  '젓가락 조작': [mark(...['toCanvas', 'startGrip', 'moveGrip', 'releaseGrip'].map((n) => fn('game/input.js', 'function ' + n)),
+    fn('game/update.js', 'function moveBundle'), fn('art/noodles.js', 'parts.chopsticks')), 'd52716e85622']
+};
+for (const [name, [now, kept]] of Object.entries(LOCKED)) rule(name + ' 그대로', now === kept, now);
 
 // ---- 화면
 const outside = css.match(/#[0-9a-fA-F]{6}\b|rgba?\([^)]*\)/g) || [];
@@ -81,9 +116,10 @@ rule('누르는 버튼 44px 이상', [...css.matchAll(/\.btn[^{]*\{[^}]*min-heig
 const paletteFile = files.find((f) => /PAL\.skin = /.test(js[f]));
 const strayColours = files.filter((f) => f !== paletteFile).flatMap((f) => (js[f].match(/#[0-9a-fA-F]{6}\b/g) || []).map((c) => f + ' ' + c));
 rule('그림 색은 팔레트 한 곳에만', strayColours.length === 0, strayColours.join(' '));
+rule('그림을 늘리거나 줄여 붙이지 않음', !/drawImage/.test(allJs));
 rule('빛 번짐 효과 없음', !/createLinearGradient|createRadialGradient|shadowBlur/.test(allJs));
 const faces = allJs.slice(allJs.indexOf('FACES = {'), allJs.indexOf('};', allJs.indexOf('FACES = {')));
-rule('콧수염은 모든 표정에', (faces.match(/family:/g) || []).length > 9 && (faces.match(/family:/g) || []).length === (faces.match(/mustache:/g) || []).length);
+rule('콧수염은 모든 표정에', (faces.match(/crease:/g) || []).length > 9 && (faces.match(/tint: '\w+', crease: [^,]+, cheeks: [^,]+, brow/g) || []).length === (faces.match(/mustache:/g) || []).length);
 
 // ---- 글자
 const listed = readFileSync(new URL('./words.txt', import.meta.url), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#'));
@@ -105,9 +141,26 @@ rule('안 쓰는 글자가 목록에 없음', unused.length === 0, unused.join('
 const bad = [...shown].filter((w) => /·|→|=|습니다$|해요|세요|(?<!습니)다\.$|들킴|들키|판단|기준|흐름|눈치/.test(w) && w !== '형님, 라면 나왔습니다');
 rule('쓰지 않기로 한 표현 없음', bad.length === 0, bad.join(' | '));
 
+const say = html.replace(/\s+/g, ' ');
+rule('화면에 적힌 숫자가 실제 규칙과 같음', say.includes('다섯 입에 ' + P.pass + '점 이상이면 합격') && say.includes('합격 ' + P.pass + '점') &&
+  say.includes('앗 뜨거 ' + P.burnLimit + '번이면 실패') && say.includes('온도에 먹으면 ' + P.points.hot.good + '점') &&
+  (html.match(/class="bite"/g) || []).length === P.bites);
+
 // ---- 코드
+rule('순위표나 바깥 전송 없음', !/fetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage/.test(allJs));
 const once = files.flatMap((f) => [...js[f].matchAll(/function (\w+)\(/g)].map((m) => m[1]).filter((n) => (allJs.match(new RegExp('\\b' + n + '\\b', 'g')) || []).length === 1).map((n) => f + ' ' + n));
 rule('안 쓰는 함수 없음', once.length === 0, once.join(' '));
+const layout = new Function(js['art/layout.js'] + '\nreturn LAYOUT;')();
+const elsewhere = files.filter((f) => f !== 'art/layout.js').map((f) => js[f]).join('\n');
+const idle = [];
+(function look(part, path) {
+  for (const key of Object.keys(part)) {
+    if (/^\d+$/.test(key)) continue;
+    if (!new RegExp('\\.' + key + '\\b').test(elsewhere)) idle.push(path + key);
+    else if (part[key] && typeof part[key] === 'object') look(part[key], path + key + '.');
+  }
+})(layout, '');
+rule('안 쓰는 배치 값 없음', idle.length === 0, idle.join(' '));
 const long = files.map((f) => [f, text(f).split('\n').length]).filter(([, n]) => n > 400);
 rule('파일 하나 400줄 이하', long.length === 0, long.map((x) => x.join(' ')).join(', '));
 

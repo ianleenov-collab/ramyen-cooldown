@@ -13,21 +13,16 @@ function wantsLoosen() {
     Math.hypot(G.bundle.x - MOUTH.x, G.bundle.y - MOUTH.y) > MOUTH.r;
 }
 
-function spillThreshold(c) {
-  var grip = clamp((c - PARAMS.dropLoose) / (PARAMS.dropTight - PARAMS.dropLoose), 0, 1);
-  return PARAMS.dropStart * grip;
-}
-
 function holdShake(dt, manual) {
   var c = G.bowl.c, pressed = wantsLoosen();
-  var auto = pressed ? Math.min(1.1, 0.95 * spillThreshold(c)) : 0;
+  var auto = pressed ? Math.min(1.1, 0.95 * M.spillStart(c)) : 0;
   var target = Math.max(manual, auto);
   G.shakeSm += (target - G.shakeSm) * (1 - Math.exp(-dt / PARAMS.shakeTau));
   G.shakeSm = clamp(G.shakeSm, 0, PARAMS.shakeMax);
   if (pressed && manual <= auto) {
     // M.step checks for spills AFTER loosening. Allow for this frame's decrease in c.
     var nextC = c - PARAMS.loosenRate * G.shakeSm ** 3 * dt;
-    G.shakeSm = Math.min(G.shakeSm, spillThreshold(nextC));
+    G.shakeSm = Math.min(G.shakeSm, M.spillStart(nextC));
   }
 
   var sw = G.sway;
@@ -134,12 +129,12 @@ function updateHold(dt) {
   var locked = b.lock;
   M.step(b, dt, { blowing: blowing, shakeI: G.shakeSm });
   if (!locked && b.lock) Snd.play('empty');
-  // Stretch the exposed end before releasing it into the pot.
+  // The end strand stretches before it falls on the table.
   G.dropAcc += b.lastDrop;
-  if (G.dropAcc >= 0.006) {
+  if (G.dropAcc >= STRAND) {
     var tip = edgeTip(G.bundle, b.a, b.c, G.dropSide, 1);
     G.falls.push(tableFall(tip.x, tip.y, G.dropSide));
-    G.dropAcc -= 0.006;
+    G.dropAcc -= STRAND;
     G.dropSide *= -1;
   }
   if (b.a < 0.004) {      // everything fell off: this bite is lost
@@ -164,21 +159,21 @@ function updateHold(dt) {
 }
 
 function updateReveal(dt) {
-  var b = G.bowl;
+  var b = G.bowl, waiting = !canAdvance();
   G.revealT += dt;
-  if (!G.preview) {
-    M.coolBowl(b, dt);
-    M.recoverBreath(b, dt);
-  }
+  M.coolBowl(b, dt);
+  M.recoverBreath(b, dt);
   if (G.faceMode === 'chew' && G.revealT + 1e-9 >= G.fx.reactionAt) startReaction();
   if (!G.cardShown && G.revealT + 1e-9 >= G.fx.cardAt) showCard();
+  if (waiting && canAdvance()) updateHud();
 }
 
 function shakeScreen() {
   if (G.phase === 'reveal' && G.fx.shakeDuration) {
     G.shakeT = Math.max(0, G.fx.shakeDuration - (G.revealT - G.fx.reactionAt));
-    var amp = G.shakeT > 0 ? 2 + 2 * G.fx.intensity : 0;
-    cv.style.translate = amp ? Math.round(rnd(-amp, amp)) + 'px ' + Math.round(rnd(-amp, amp)) + 'px' : '';
+    var amp = G.shakeT > 0 ? 1 + G.fx.intensity : 0;       // art pixels, two screen pixels each
+    var jolt = function () { return 2 * Math.round(rnd(-amp, amp)) + 'px'; };
+    cv.style.translate = amp ? jolt() + ' ' + jolt() : '';
   } else if (cv.style.translate) cv.style.translate = '';
 }
 

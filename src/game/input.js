@@ -25,11 +25,13 @@ function clearInput() {
 function pause() {
   G.paused = true;
   clearInput();
+  Snd.rest();
 }
 function resume() {
   if (G.paused && !document.hidden) {
     lastT = performance.now();
     G.paused = false;
+    if (Snd.mix) Snd.init();
   }
 }
 
@@ -140,14 +142,16 @@ function blowUp(e) {
 function onKeyDown(e) {
   Snd.init();
   var k = e.key;
-  if ((k === 'Enter' || k === ' ' || k === 'Spacebar') &&
-      e.target.closest && e.target.closest('button, a[href]')) return;
+  var space = k === ' ' || k === 'Spacebar';
+  var focused = e.target.closest && e.target.closest('button, a[href]');
+  // Buttons handle their own keys. The blow button has no click, so Space on it blows as usual.
+  if ((k === 'Enter' || space) && focused && !(space && focused === $('blow'))) return;
   if (G.phase === 'start') {
-    if (k === 'Enter' || k === ' ') { e.preventDefault(); startFromScreen(); }
+    if (k === 'Enter' || space) { e.preventDefault(); startFromScreen(); }
     return;
   }
   if (G.phase === 'result') return;
-  if (k === ' ' || k === 'Spacebar') {
+  if (space) {
     e.preventDefault();
     if (G.phase === 'reveal') { if (!e.repeat) advanceReveal(); return; }
     if (!e.repeat && G.phase === 'hold') G.space = true;
