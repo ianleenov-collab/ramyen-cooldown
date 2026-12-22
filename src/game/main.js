@@ -52,13 +52,17 @@ function frame(now) {
 }
 
 // One button for sound and buzz. Each press changes one of them: both, sound only, none, buzz only.
-const SWITCH_STEPS = [[true, true], [true, false], [false, false], [false, true]];
+const SWITCH_STEPS = CAN_FEEL ? [[true, true], [true, false], [false, false], [false, true]] : [[true, false], [false, false]];
 function bindSwitch(button) {
   let step = 0;
   function label() {
-    button.setAttribute('aria-label', '소리 ' + (Snd.on ? '켬' : '끔') + ', ' + (CAN_BUZZ ? '진동 ' : '흔들림 ') + (Buzz.on ? '켬' : '끔'));
+    button.setAttribute('aria-label', '소리 ' + (Snd.on ? '켬' : '끔') + (CAN_FEEL ? (CAN_BUZZ ? ', 진동 ' : ', 흔들림 ') + (Buzz.on ? '켬' : '끔') : ''));
     $('w-sound').classList.toggle('off', !Snd.on);
-    $('w-buzz').classList.toggle('off', !Buzz.on);
+    if (CAN_FEEL) $('w-buzz').classList.toggle('off', !Buzz.on);
+  }
+  if (!CAN_FEEL) {
+    $('w-buzz').remove();
+    button.querySelector('svg').setAttribute('viewBox', '-6 0 18 16');     // the speaker alone, in the middle
   }
   label();
   button.addEventListener('click', function () {
@@ -70,7 +74,6 @@ function bindSwitch(button) {
     if (felt) Buzz.hit(30);
     label();
   });
-  button.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 }
 
 function bindEvents() {
@@ -79,7 +82,8 @@ function bindEvents() {
   stage.addEventListener('pointerup', stagePointerUp);
   stage.addEventListener('pointercancel', stagePointerUp);
   stage.addEventListener('lostpointercapture', stagePointerUp);
-  stage.addEventListener('pointerdown', resume, true);
+  stage.addEventListener('pointerdown', function () { skipTap = false; resume(); }, true);
+  stage.addEventListener('click', stageClick, true);
   for (const button of [$('switch'), $('blow')]) {
     button.addEventListener('pointerup', () => button.blur());
     button.addEventListener('click', e => { if (e.detail || e.pointerType) button.blur(); });
@@ -104,24 +108,12 @@ function bindEvents() {
   bindSwitch($('switch'));
 
   $('s-go').addEventListener('click', startFromScreen);
-  if (ENTRY_URL) {
-    var entry = $('s-entry');
-    var link = document.createElement('a');
-    link.href = ENTRY_URL;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = entry.textContent;
-    link.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-    entry.replaceChildren(link);
-  }
+  linkEntry();
   $('s-comic').addEventListener('click', function () { this.classList.add('shown'); });
   $('r-again').addEventListener('click', function () { Snd.init(); Snd.play('again'); newBowl(G.seed, true); });
   $('r-new').addEventListener('click', function () { Snd.init(); Snd.play('again'); openBowl(); });
   $('r-share').addEventListener('click', shareResult);
   $('r-share-link').addEventListener('contextmenu', function (e) { e.stopPropagation(); });
-  ['s-go', 's-comic', 'r-again', 'r-new', 'r-share', 'r-share-link'].forEach(function (id) {
-    $(id).addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-  });
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);

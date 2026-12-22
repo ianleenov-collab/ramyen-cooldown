@@ -89,15 +89,15 @@ function pen(ctx) {
 // ------------------------------------------------------------------ figure size
 // The boss drawn bigger by geometry, not by scaling a picture: every rectangle and
 // ellipse of his drawing is scaled from the chin line (y FIG_CHIN) and the centre line
-// (x W / 2), then rounded to whole pixels. Head parts scale by f, shoulders and
-// undershirt by 1 + (f - 1) / 2. Rounding is symmetric around the centre line, so the
+// (x W / 2), then rounded to whole pixels. Head and body scale
+// alike. Rounding is symmetric around the centre line, so the
 // two sides stay mirror images; 1 px lines stay 1 px. figure(1) draws the original.
 var FIG_CHIN = 95, FIG_AXIS = W / 2;
 function figure(f, top) {
   f = f || 1;
   top = top === undefined ? LAYOUT.face.top.y : top;          // head top stays here
   var dy = top - FIG_CHIN - Math.round((LAYOUT.face.top.y - FIG_CHIN) * f);
-  return { f: f, dy: dy, head: { s: f, dy: dy }, body: { s: 1 + (f - 1) / 2, dy: dy } };
+  return { f: f, dy: dy, head: { s: f, dy: dy }, body: { s: f, dy: dy } };
 }
 function sround(v) { return v < 0 ? -Math.round(-v) : Math.round(v); }
 function figY(t, y) { return FIG_CHIN + t.dy + Math.round((y - FIG_CHIN) * t.s); }

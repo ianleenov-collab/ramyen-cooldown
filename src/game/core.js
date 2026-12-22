@@ -46,7 +46,6 @@ function pointInk(bite) {
 // (owner's pick, 12-22). The mouth, the hold point and the blow zone move with him.
 var FIG_SIZE = 1.25, FIG_OFF = 45;
 var FIG = Art.figure(FIG_SIZE, L.face.top.y + FIG_OFF);
-FIG.body.s = FIG_SIZE;           // whole bust scaled alike
 var MOUTH = Art.figurePoint(FIG, L.mouth);
 MOUTH.r = L.mouth.r;
 var HOLD = { x: L.hold.x + MOUTH.x - L.mouth.x, y: Math.min(L.hold.y + MOUTH.y - L.mouth.y, 191) };
@@ -76,12 +75,14 @@ var G = {
   fingers: new Map(), pickId: null, autoLift: false, finishId: null, guardUntil: 0,
   dragId: null, dragActive: false, dragX: 0, dragY: 0, prevX: 0, grip: null,
   dragSince: 0, dragTrail: [], keySince: 0, back: null, lifting: false,
+  eatFromY: HOLD.y, swingDir: 0, swingTravel: 0, swingPeak: 0, lastShakeT: -1,
   blowIds: {}, blowCount: 0, space: false, kbDown: false, kbShake: 0,
   kbLastDir: 0,
   shakeSm: 0,
   tipX: L.tipStart.x, tipY: L.tipStart.y,
   twirlA: 0,
-  res: null, revealT: 0, cardShown: false,
+  res: null, fx: null, revealT: 0, cardShown: false,
+  ending: null,          // see startEnding
   faceMode: 'idle',
   shakeT: 0,
   particles: [], falls: [], splashes: [], tableBits: [], beats: [],
@@ -89,4 +90,3 @@ var G = {
   dropAcc: 0, dropSide: 1,
   paused: false
 };
-var resultShare = null;

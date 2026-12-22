@@ -13,7 +13,7 @@ const files = readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\'
 const js = Object.fromEntries(files.map((f) => [f, noComments(noTests(text(f)))]));
 const allJs = Object.values(js).join('\n');
 const html = text('index.html').replace(/<!--[\s\S]*?-->/g, '');
-const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+const css = text('style.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const M = createRequire(import.meta.url)(src + 'model.js');
 const P = M.PARAMS;
 
@@ -123,7 +123,7 @@ const pixelSizes = [...css.matchAll(/font: \d+ (\d+)px\/\d+px var\(--pixel\)/g)]
 rule('도트 글꼴은 24 이상 큰 글씨만', pixelSizes.length > 5 && pixelSizes.every((n) => n >= 24), pixelSizes.join(' '));
 rule('금색은 점수만, 온도는 다른 색', !/ink: 'primary'/.test(allJs) && /good: \{ ink: 'warm' \}/.test(allJs));
 rule('모서리 직각, 선 두께 하나', !/border-radius:\s*[1-9]/.test(css) && [...css.matchAll(/border:\s*(\d+)px solid/g)].every((m) => m[1] === '2'));
-const card = (css.match(/\n  #card \{([\s\S]*?)\}/) || [])[1] || '';
+const card = (css.match(/\n#card \{([\s\S]*?)\}/) || [])[1] || '';
 rule('판정 패널 264×124, 62%', /left: 48px; right: 48px; height: 124px/.test(card) && /62%, transparent/.test(card));
 rule('형님 1.25배, 45칸 아래', number('FIG_SIZE') === 1.25 && number('FIG_OFF') === 45);
 rule('누르는 버튼 44px 이상', [...css.matchAll(/\.btn[^{]*\{[^}]*min-height: (\d+)px/g)].length === 2 && [...css.matchAll(/\.btn[^{]*\{[^}]*min-height: (\d+)px/g)].every((m) => +m[1] >= 44) && /#blow \{[^}]*width: 48px; height: 48px/.test(css));
@@ -163,6 +163,20 @@ rule('화면에 적힌 숫자가 실제 규칙과 같음', say.includes('다섯 
   (html.match(/class="bite"/g) || []).length === P.bites);
 
 // ---- 코드
+const names = (file, table) => {
+  const s = js[file], from = s.indexOf('const ' + table + ' = {'), body = s.slice(from, s.indexOf('\n};', from));
+  return [...body.matchAll(/^  (\w+):/gm)].map((m) => m[1]);
+};
+const takes = [...js['game/sounds.js'].slice(js['game/sounds.js'].indexOf('  return {')).matchAll(/^    (\w+):/gm)].map((m) => m[1]);
+const sounds = [...js['game/sounds.js'].slice(js['game/sounds.js'].indexOf('const SOUNDS'), js['game/sounds.js'].indexOf('\n};')).matchAll(/(\w+): [\d.]+/g)].map((m) => m[1]);
+rule('소리마다 크기와 내용이 하나씩', sounds.length > 30 && same([...sounds].sort(), [...takes].sort()), [...sounds.filter((n) => !takes.includes(n)), ...takes.filter((n) => !sounds.includes(n))].join(' '));
+const used = (list, known) => list.filter((n) => !known.includes(n));
+const played = [...allJs.matchAll(/(?:Snd\.(?:play|loop)\(|sound: )'(\w+)'/g)].map((m) => m[1]);
+const cuts = names('game/ending.js', 'CUTS'), beats = names('game/beats.js', 'BEATS');
+const wrong = [...used(played, sounds),
+  ...used([...js['game/grades.js'].matchAll(/cuts: \[([^\]]*)\]/g)].flatMap((m) => m[1].match(/\w+/g)), cuts),
+  ...used([...js['game/ending.js'].matchAll(/\[(?:[\w.]+(?: [-+] [\w.]+)?|at \+ [\d.]+), '(\w+)'/g)].map((m) => m[1]), beats)];
+rule('부르는 소리, 장면, 순간이 모두 있음', played.length > 20 && cuts.length === 8 && beats.length > 10 && wrong.length === 0, wrong.join(' '));
 rule('순위표나 바깥 전송 없음', !/fetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage/.test(allJs));
 const once = files.flatMap((f) => [...js[f].matchAll(/function (\w+)\(/g)].map((m) => m[1]).filter((n) => (allJs.match(new RegExp('\\b' + n + '\\b', 'g')) || []).length === 1).map((n) => f + ' ' + n));
 rule('안 쓰는 함수 없음', once.length === 0, once.join(' '));
@@ -177,6 +191,9 @@ const idle = [];
   }
 })(layout, '');
 rule('안 쓰는 배치 값 없음', idle.length === 0, idle.join(' '));
+const core = js['game/core.js'], state = core.slice(core.indexOf('var G = {'), core.indexOf('\n};', core.indexOf('var G = {')));
+const loose = [...new Set([...allJs.matchAll(/\bG\.(\w+)/g)].map((m) => m[1]))].filter((n) => !new RegExp('\\b' + n + ':').test(state));
+rule('게임 상태는 core.js 한 곳에 선언', loose.length === 0, loose.join(' '));
 const long = files.map((f) => [f, text(f).split('\n').length]).filter(([, n]) => n > 400);
 rule('파일 하나 400줄 이하', long.length === 0, long.map((x) => x.join(' ')).join(', '));
 

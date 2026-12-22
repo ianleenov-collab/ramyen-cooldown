@@ -1,5 +1,4 @@
-// result screen and sharing.
-const GRADE_NAME = { fail: '실패', pass: '성공', best: '대성공' };
+// the result screen.
 // Why the grade is not higher; empty when the score already says it.
 function gradeReason(bowl) {
   if (bowl.burns >= PARAMS.burnLimit || (bowl.burns && bowl.score >= PARAMS.best)) return '앗 뜨거 ' + bowl.burns + '번';
@@ -15,10 +14,10 @@ function showResult() {
   G.firstBowl = false;
   resetShare();
   resultShare = { seed: G.seed, score: b.score };
-  var grade = M.gradeOf(b);
-  $('r-grade').textContent = GRADE_NAME[grade];
-  $('result').classList.toggle('failed', grade === 'fail');
-  $('result').classList.toggle('best', grade === 'best');
+  var name = M.gradeOf(b), grade = GRADES[name];
+  $('r-grade').textContent = grade.name;
+  $('result').classList.toggle('failed', name === 'fail');
+  $('result').classList.toggle('best', name === 'best');
   $('r-reason').textContent = gradeReason(b);
   $('r-value').textContent = b.score + '점';
   $('r-max').textContent = '/ ' + TOP_SCORE + '점';
@@ -26,18 +25,17 @@ function showResult() {
   $('r-previous').textContent = prev === undefined ? '' : '지난번 ' + prev + '점';
   renderBites(b.bites);
   show('result', true);
-  if (RESULT_SOUND[grade]) Snd.play(RESULT_SOUND[grade]);
+  if (grade.sound) Snd.play(grade.sound);
   updateHud();
   drawResultPicture(resultT = reduceMotion ? 1 : 0);
 }
 
 // How the bowl ended, small: the pot on his head, the empty pot, or only his eyes over the table.
-const RESULT_SOUND = { pass: 'card', best: 'best' };       // a failed bowl has had its sound
 var resultT = 0;
 function drawResultPicture(t) {
   var picture = $('r-picture'), p = Art.pen(picture.getContext('2d'));
   var w = picture.width, h = picture.height, grade = M.gradeOf(G.bowl), P = L.resultPicture;
-  var place = { fail: P.fail, pass: P.pass, best: P.best }[grade], pose = grade === 'fail' ? failPose(1) : smilePose(1), dy = 0;
+  var place = GRADES[grade].picture, pose = GRADES[grade].pose(1), dy = 0;
   if (grade === 'fail') dy = t % 2.6 > 2.2 ? P.duck : 0;
   else dy = hops(t % 1.3 - 0.5, [[0.2, 1]]);
   pose.dy = 0;
@@ -46,7 +44,6 @@ function drawResultPicture(t) {
   p.ctx.beginPath(); p.ctx.rect(0, 0, w, place.table); p.ctx.clip();
   p.ctx.translate(w / 2 - L.cx, dy);
   var fig = Art.figure(P.scale, place.head);
-  fig.body.s = P.scale;
   drawReactionFace(p, pose, 1, fig);
   p.ctx.restore();
   p.R(0, place.table, w, 1, PAL.table.edge);
@@ -76,7 +73,6 @@ function renderBites(bites) {
     if (!bite) continue;
     var scale = face.width / L.portraitCrop.w;
     var fig = Art.figure(scale, Math.round((L.face.top.y - L.portraitCrop.y) * scale));
-    fig.body.s = scale;
     var pose = reactionPose(bite.step, 0.7, biteFaceFx(bite));
     pose.dy = Math.round(pose.dy * scale);
     pen.ctx.save();
@@ -84,48 +80,5 @@ function renderBites(bites) {
     drawReactionFace(pen, pose, 0.7, fig);
     drawReactionBits(pen, pose, fig);
     pen.ctx.restore();
-  }
-}
-
-function resetShare() {
-  $('r-share').textContent = '링크 공유';
-  $('r-share-link').textContent = '';
-  if (resultShare) clearTimeout(resultShare.shareTimer);
-  resultShare = null;
-}
-
-async function shareResult() {
-  var card = resultShare;
-  if (!card || card.sharing) return;
-  var url = location.origin + location.pathname + '#b' + card.seed;
-  var text = '라면 식히기 ' + card.score + '점 / ' + TOP_SCORE + '점';
-  card.sharing = true;
-  try {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: '라면 식히기', text: text, url: url });
-        return;
-      } catch (e) {
-        if (e.name === 'AbortError' || resultShare !== card) return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text + ' ' + url);
-    } catch (e) {
-      if (resultShare !== card) return;
-      clearTimeout(card.shareTimer);
-      $('r-share').textContent = '복사 실패';
-      $('r-share-link').textContent = url;
-      return;
-    }
-    if (resultShare !== card) return;
-    $('r-share-link').textContent = '';
-    $('r-share').textContent = '복사됨';
-    clearTimeout(card.shareTimer);
-    card.shareTimer = setTimeout(function () {
-      $('r-share').textContent = '링크 공유';
-    }, 1500);
-  } finally {
-    card.sharing = false;
   }
 }

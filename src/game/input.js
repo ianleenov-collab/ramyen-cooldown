@@ -15,11 +15,11 @@ function clearInput() {
   G.fingers.clear();
   if (G.phase === 'pick' && (holdingPick() || G.autoLift)) cancelPick();
   if (G.dragActive) releaseGrip();
-  G.blowIds = {}; G.blowCount = 0; G.space = false; G.kbDown = false;
-  G.kbShake = 0; G.kbLastDir = 0;
+  stopBlow();
+  G.kbDown = false; G.kbShake = 0; G.kbLastDir = 0;
   G.bowl.blowingNow = false; G.bowl.blowPower = 0;
   $('blow').classList.remove('on');
-  Snd.loop('blow', false); Snd.loop('wind', false);
+  Snd.loop('wind', false);
 }
 
 function pause() {
@@ -67,11 +67,18 @@ function releaseGrip() {
   G.dragTrail = [];
 }
 
+// The tap that skips the ending lifts over the result buttons. It must not press them as well.
+var skipTap = false;
+function stageClick(e) {
+  if (skipTap && e.detail) { e.preventDefault(); e.stopPropagation(); }
+  skipTap = false;
+}
+
 function stagePointerDown(e) {
   if (e.target.closest && e.target.closest('button')) return;
   Snd.init();
   if (G.phase === 'reveal') { advanceReveal(); return; }
-  if (G.phase === 'ending') { skipEnding(); return; }
+  if (G.phase === 'ending') { skipEnding(); skipTap = G.phase === 'result'; return; }
   if (G.t + 1e-9 < G.guardUntil || (G.phase !== 'pick' && G.phase !== 'hold')) return;
   G.fingers.set(e.pointerId, e);
   try { stage.setPointerCapture(e.pointerId); } catch (x) {}
@@ -190,10 +197,4 @@ function onKeyUp(e) {
     G.kbDown = false;
     if (G.phase === 'pick' && G.pickId === null) doLift();
   }
-}
-
-function startFromScreen() {
-  Snd.init(); Snd.play('again');
-  show('start', false);
-  beginPick();
 }

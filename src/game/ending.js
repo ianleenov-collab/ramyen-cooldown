@@ -1,11 +1,6 @@
 // What happens between the last bite and the result screen. A tap or a key skips it.
 // Passed: he blows the soup cold and drinks it in one go. Failed: he hides behind the table.
-// Each ending is a list of cuts. To change, reorder or drop one, edit ENDINGS.
-const ENDINGS = {
-  fail: ['hide'],
-  pass: ['cool', 'raise', 'drink', 'lower', 'relief'],
-  best: ['cool', 'raise', 'drink', 'toss', 'hat']
-};
+// Each ending is a list of cuts; which grade gets which cuts is in GRADES.
 // How far the pot moves up from the table, in art pixels.
 const POT_LIFT = {
   mouth: -(POT_Y - L.pot.rimRy - MOUTH.y - 2),   // its far rim meets the lower lip
@@ -16,26 +11,6 @@ const GULP_AT = [0, 0.34, 0.64];
 const DRUNK = POT_LIFT.mouth + GULP_AT.length * POT_LIFT.gulp;
 const HAT_Y = 92, HAT_HIT = 0.28;
 const HIDE = { from: 0.2, peek: 2, step: 27, eyes: 72 };   // seconds, then art pixels
-function soft(k) { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }
-// Hops after a landing, each [seconds, height].
-function hops(t, list) {
-  if (t < 0 || reduceMotion) return 0;
-  for (const [time, height] of list) {
-    if (t < time) return -Math.round(height * Math.sin(Math.PI * t / time));
-    t -= time;
-  }
-  return 0;
-}
-// The smile of a perfect bite, from the moment after the swallow.
-function smilePose(t) {
-  return reactionPose('perfect', MOTION.reaction + MOTION.gulp + Math.max(0, t), { k: 1, reactionAt: MOTION.reaction, coreHot: false });
-}
-// Red when he burnt himself twice, glum when the points were short.
-function failPose(t) {
-  const burnt = G.bowl.burns >= PARAMS.burnLimit;
-  return reactionPose(burnt ? 'hot4' : 'cool4', MOTION.burst + MOTION.flood + t, { k: 1, reactionAt: MOTION.reaction, coreHot: false });
-}
-
 // time: seconds. beats: [second, name in BEATS, step]. view(t, k): what to paint at t, k runs 0..1.
 const CUTS = {
   cool: {
@@ -97,7 +72,7 @@ const CUTS = {
   }
 };
 
-function endBowl() { startEnding(ENDINGS[M.gradeOf(G.bowl)]); }
+function endBowl() { startEnding(GRADES[M.gradeOf(G.bowl)].cuts); }
 
 function startEnding(cuts) {
   G.phase = 'ending';
@@ -126,6 +101,7 @@ function updateEnding(dt) {
 
 function finishEnding() {
   Snd.loop('blow', false);
+  Snd.ending(false);
   cv.style.translate = '';
   showResult();
 }

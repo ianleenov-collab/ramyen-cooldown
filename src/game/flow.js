@@ -10,20 +10,25 @@ function writeHash(seed) {
   try { history.replaceState(null, '', '#b' + seed + extra); } catch (e) { try { location.hash = 'b' + seed + extra; } catch (e2) {} }
 }
 
-function resetVisuals() {
-  G.bundle.x = HOLD.x; G.bundle.y = POT_Y; G.bundle.vx = 0; G.bundle.vy = 0;
-  G.sway.x = 0; G.sway.v = 0;
-  G.fingers.clear(); G.grip = G.back = null; G.guardUntil = 0;
-  G.pickId = G.finishId = G.dragId = null; G.autoLift = G.dragActive = false;
-  G.blowIds = {}; G.blowCount = 0;
-  G.space = false; G.kbDown = false; G.kbLastDir = 0;
-  G.cardShown = false;
-  Snd.loop('blow', false); Snd.loop('wind', false);
-  G.shakeSm = 0; G.kbShake = 0;
-  G.faceMode = 'idle'; G.res = null; G.shakeT = 0;
-  G.particles = []; G.falls = []; G.splashes = [];
+// Nothing on the chopsticks, nothing pressed.
+function restBundle() {
+  G.bundle.x = HOLD.x; G.bundle.y = POT_Y; G.bundle.vx = G.bundle.vy = 0;
+  G.sway.x = G.sway.v = 0;
+}
+function stopBlow() {
+  G.blowIds = {}; G.blowCount = 0; G.space = false;
+  Snd.loop('blow', false);
+}
+
+// What a bowl leaves on the screen. The hands are emptied by beginPick.
+function clearTable() {
+  G.fingers.clear(); G.grip = G.back = G.dragId = null; G.dragActive = false; G.guardUntil = 0;
+  G.res = null; G.shakeT = 0;
+  G.particles = []; G.falls = []; G.splashes = []; G.tableBits = []; G.beats = [];
   G.acc = { surf: 0, inner: 0, pot: 0 };
-  G.dropAcc = 0; G.dropSide = 1;
+  G.dropSide = 1;
+  $('chip').classList.remove('crossed');
+  $('star').classList.remove('crossed');
   show('card', false);
 }
 
@@ -31,12 +36,8 @@ function newBowl(seed, skipStart) {
   resetShare();
   G.seed = seed;
   G.bowl = M.createBowl(seed);
-  Snd.ending(false);
   writeHash(seed);
-  resetVisuals();
-  G.tableBits = [];
-  $('chip').classList.remove('crossed');
-  $('star').classList.remove('crossed');
+  clearTable();
   show('result', false);
   if (skipStart) {
     show('start', false);
@@ -57,9 +58,9 @@ function beginPick() {
   G.phase = 'pick';
   G.kbDown = G.autoLift = G.cardShown = false;
   G.pickId = G.finishId = null;
+  G.kbShake = G.kbLastDir = 0;
   G.faceMode = 'idle';
-  G.bundle.x = HOLD.x; G.bundle.y = POT_Y; G.bundle.vx = G.bundle.vy = 0;
-  G.sway.x = G.sway.v = 0;
+  restBundle();
   setBlowEnabled(false);
   updateHud();
 }
@@ -69,9 +70,8 @@ function setBlowEnabled(on) {
   b.disabled = !on;
   if (!on) {
     b.classList.remove('on', 'empty');
-    G.blowIds = {}; G.blowCount = 0; G.space = false;
+    stopBlow();
     G.bowl.lock = G.bowl.blowingNow = false; G.bowl.blowPower = 0;
-    Snd.loop('blow', false);
   }
 }
 
@@ -124,17 +124,6 @@ function startReveal(res) {
   setBlowEnabled(false);
   Snd.play('eat');
   updateHud();
-}
-
-function biteFaceFx(res) {
-  var coreHot = !!res.cause;
-  var reactionAt = coreHot ? MOTION.burst : MOTION.reaction;
-  return {
-    // Reactions grow with the noodles left on the chopsticks, against an average bite.
-    k: clamp(res.a / PARAMS.biteSize, 0.4, 1.4),
-    coreHot: coreHot, reactionAt: reactionAt,
-    cardAt: MOTION.card, nextAt: MOTION.next
-  };
 }
 
 function showCard() {
