@@ -8,12 +8,18 @@
   var PARAMS = {
     Ta: 22,
     bites: 5,
-    // One bite is judged by temperature only. Scores add up; nothing multiplies.
+    // Temperature bands: burn 81+, good 73-80, ok 65-72, cool 55-64, cold below.
     burnFrom: 81, lo: 73, hi: 80, okFrom: 65, coolFrom: 55,
-    points: { burn: 0, good: 3, ok: 2, cool: 1, cold: 0, lost: 0 },
+    // Each bite follows one order from the juniors: the ordered band 3, the band between 1, else 0.
+    // Scores add up; nothing multiplies.
+    points: {
+      hot: { burn: 0, good: 3, ok: 1, cool: 0, cold: 0, lost: 0 },
+      cool: { burn: 0, good: 0, ok: 1, cool: 3, cold: 0, lost: 0 }
+    },
+    orders: ['hot', 'hot', 'hot', 'cool', 'cool'],   // same mix in every bowl, first bite always hot
     burnLimit: 2,
     // bowl
-    TbStart: 98, TbJitter: 1, TbFall: 0.10,
+    TbStart: 98, TbJitter: 1, TbFall: 0.10, TbFloor: 93,
     // pick (twirl)
     // bites differ in size (seen on the chopsticks); size changes cooling, never the score
     biteSize: 0.2, sizeSpread: 0.4, pickTime: 0.6, lostUnder: 0.5,
@@ -31,12 +37,12 @@
     shakeSpeed: 600, shakeMax: 1.5, shakeTau: 0.15,
     // heat exchange
     sizeBase: 1.6, sizePerA: 3, sizeMin: 0.7, sizeMax: 1.4,
-    airBase: 0.008, airBlow: 0.40, airShake: 0.002,
+    airBase: 0.008, airBlow: 0.46, airShake: 0.002,
     scBase: 0.005, scGain: 0.76,
     scToSurf: 0.6, coreAir: 0.08,
     // losses
     dropStart: 1.3, dropLoose: 0.30, dropTight: 0.60, dropRate: 0.9,
-    fatigueStart: 6.5, fatigueRate: 0.25,
+    fatigueStart: 8, fatigueRate: 0.25,
     // perception
     wBase: 0.72, wGain: 0.6, wHalf: 0.08, wMin: 0.1, wMax: 0.8
   };
@@ -54,12 +60,21 @@
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function rand(rng, lo, hi) { return lo + (hi - lo) * rng(); }
 
+  function drawOrders(seed) {
+    var rng = mulberry32(seed * 17 + 5), list = PARAMS.orders.slice();
+    for (var i = list.length - 1; i > 1; i -= 1) {
+      var j = 1 + Math.floor(rng() * i), t = list[i];
+      list[i] = list[j]; list[j] = t;
+    }
+    return list;
+  }
+
   function createBowl(seed) {
     var P = PARAMS;
     var rng = mulberry32(seed);
     return {
+      orders: drawOrders(seed),
       seed: seed,
-      lo: P.lo, hi: P.hi,
       Tb: P.TbStart + rand(rng, -P.TbJitter, P.TbJitter),
       R: 1,
       spilled: 0,         // noodles that fell off the chopsticks: lost on the table
@@ -88,7 +103,8 @@
     s.size = P.biteSize * rand(s.rng, 1 - P.sizeSpread, 1 + P.sizeSpread);
   }
 
-  function coolBowl(s, dt) { s.Tb -= PARAMS.TbFall * dt; s.time += dt; }
+  // The floor keeps every order possible, however long the player waits.
+  function coolBowl(s, dt) { s.Tb = Math.max(PARAMS.TbFloor, s.Tb - PARAMS.TbFall * dt); s.time += dt; }
 
   function recoverBreath(s, dt) {
     s.B = Math.min(1, s.B + PARAMS.breathRecover * dt);
@@ -166,14 +182,23 @@
     coolBowl(s, dt);
   }
 
-  // Heat values are normalized before the amount and clump multipliers.
+  // Steam is the only temperature clue, so every band looks different:
+  // clouds above 80, puffs that thin out down to 65, single strands down to 55, nothing below.
+  var STEAM = [[54, 0], [64, 0], [68, 14], [72, 25], [76, 40], [81, 60], [92, 78]];
+  function ramp(points, x) {
+    for (var i = 1; i < points.length; i += 1) {
+      if (x <= points[i][0]) {
+        var a = points[i - 1], b = points[i];
+        return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]), 0, 1);
+      }
+    }
+    return points[points.length - 1][1];
+  }
   function steamRates(s) {
-    var low = PARAMS.Ta + 4;
-    var heat = s.S < 48 ? clamp((s.S - low) / (48 - low), 0, 1) * 0.2
-                        : clamp((s.S - 38) / 50, 0, 1);
-    var gap = clamp((s.C - s.S - 3) / 47, 0, 1);
+    var gap = clamp((s.C - s.S - 3) / 47, 0, 1), size = 0.6 + 2 * s.a;
     return {
-      surf: { heat: heat, rate: 70 * heat * heat * (0.3 + s.a * 3) + 8 * heat },
+      surf: { heat: clamp((s.S - 50) / 40, 0, 1), rate: ramp(STEAM, s.S) * size },
+      strand: { rate: s.S < PARAMS.coolFrom ? 0 : ramp([[55, 1.1], [64, 2.2], [68, 1.2], [73, 0]], s.S) },
       inner: { heat: gap, rate: 55 * gap * s.c }
     };
   }
@@ -184,14 +209,19 @@
     return s.S + (s.C - s.S) * w;
   }
 
-  // Face step by temperature. The best bite sits right under the burn line.
-  function stepOf(p) {
+  // Face step by temperature and order. Eating cool on request is the one bite he enjoys.
+  function stepOf(p, order) {
     var P = PARAMS;
     if (p >= P.burnFrom) return p >= P.burnFrom + 8 ? 'hot4' : 'hot3';
     if (p >= P.lo) return 'hot2';   // red face, holding it in
-    if (p >= P.okFrom) return 'good';
-    if (p >= P.coolFrom) return p >= P.coolFrom + 5 ? 'cool1' : 'cool2';
+    if (p >= P.okFrom) return order === 'cool' ? 'hot1' : 'good';
+    if (p >= P.coolFrom) return order === 'cool' ? 'perfect' : p >= P.coolFrom + 5 ? 'cool1' : 'cool2';
     return p >= P.coolFrom - 10 ? 'cool3' : 'cool4';
+  }
+  // The temperatures an order asks for.
+  function bandOf(order) {
+    var P = PARAMS;
+    return order === 'cool' ? [P.coolFrom, P.okFrom - 1] : [P.lo, P.hi];
   }
 
   function verdictOf(p, a, size) {
@@ -202,21 +232,22 @@
     return p >= P.lo ? 'good' : p >= P.okFrom ? 'ok' : p >= P.coolFrom ? 'cool' : 'cold';
   }
   var VERDICT_TEXT = {
-    burn: '앗 뜨거', good: '겨우 참음', ok: '먹을 만함', cool: '미지근함', cold: '다 식음', lost: '면을 흘림'
+    hot: { burn: '앗 뜨거', good: '겨우 참음', ok: '조금 식음', cool: '미지근함', cold: '다 식음', lost: '면을 흘림' },
+    cool: { burn: '앗 뜨거', good: '아직 뜨거움', ok: '조금 뜨거움', cool: '딱 좋음', cold: '다 식음', lost: '면을 흘림' }
   };
 
   function causeOf(s, p) {
     if (p < PARAMS.burnFrom || s.C - s.S <= 8 || s.c <= 0.45) return '';
-    return s.type === 'tangle' ? '속이 덜 식음 · 엉킨 면' : '속이 덜 식음 · 뭉친 면';
+    return '면이 덜 풀림';
   }
 
   function eat(s) {
     var P = PARAMS;
     var p = Math.round(perceived(s));   // judge the same integer the screen shows
-    var v = verdictOf(p, s.a, s.size);
+    var v = verdictOf(p, s.a, s.size), order = s.orders[s.biteIndex];
     var res = {
-      type: s.type, P: p, S: s.S, C: s.C, a: s.a, c: s.c, points: P.points[v], spill: s.spill || 0,
-      step: v === 'lost' ? 'cool2' : stepOf(p), verdict: v, verdictText: VERDICT_TEXT[v], cause: causeOf(s, p)
+      type: s.type, P: p, S: s.S, C: s.C, a: s.a, c: s.c, points: P.points[order][v], order: order, spill: s.spill || 0,
+      step: v === 'lost' ? 'cool2' : stepOf(p, order), verdict: v, verdictText: VERDICT_TEXT[order][v], cause: causeOf(s, p)
     };
     s.bites.push(res);
     s.score += res.points;
@@ -230,7 +261,7 @@
   var api = {
     PARAMS: PARAMS, mulberry32: mulberry32, createBowl: createBowl, startPick: startPick,
     updatePick: updatePick, pickType: pickType, liftBite: liftBite, step: step, perceived: perceived, steamRates: steamRates,
-    eat: eat, stepOf: stepOf, coolBowl: coolBowl, recoverBreath: recoverBreath, VERDICT_TEXT: VERDICT_TEXT
+    eat: eat, stepOf: stepOf, bandOf: bandOf, coolBowl: coolBowl, recoverBreath: recoverBreath, VERDICT_TEXT: VERDICT_TEXT
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.RamenModel = api;

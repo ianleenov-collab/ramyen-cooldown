@@ -9,12 +9,13 @@
   var M = window.RamenModel;
   var PARAMS = M.PARAMS;
   var GOAL = { pass: 8, best: 12 };                        // points out of 15
-  var TOP_SCORE = PARAMS.bites * PARAMS.points.good;
+  var TOP_SCORE = PARAMS.bites * PARAMS.points.hot.good;
   // Scene times in seconds. Springs use stiffness and damping, in art pixels.
   const MOTION = {
     grip: 0.10, release: 0.15, trail: 0.15, guard: 0.20,
     tipRate: 14, twirlRate: 10, loosenHz: 2.5, keyDecay: 4.5,
     lift: { k: 160, d: 11, vy: -200 }, hold: { k: 520, d: 36 },
+    // Long throws can cross the anchor a third time with the lift damping.
     return: { k: 160, d: 14 }, sway: { k: 90, d: 6 },
     maxStep: 10.5, idle: { x: 1.7, y: 2.3, amount: 0.8 },
     fall: 260, splash: 300, splashTime: 0.25,
@@ -28,15 +29,24 @@
   };
   var Art = window.RamenArt, PAL = Art.PAL, L = Art.LAYOUT, parts = Art.parts;
   var UI = { ...PAL.ui, 'text-2': PAL.ui.secondary }, W = L.W, H = L.H;
-  // Text, sign and cell paint all describe the same bite. The score has its own palette.
-  const TONE = {
-    burn: { ink: 'hot', sign: 'flame', fill: 'hot-fill', gain: 1, mark: 'text' },
-    good: { ink: 'primary', sign: 'sweat', gain: 1 },
-    ok:   { ink: 'text', gain: 2 / 3 },
-    cool: { ink: 'cool', fill: 'cool-fill', gain: 1 / 3 },
-    cold: { ink: 'cool', sign: 'snow', gain: 0, mark: 'cool', line: true },
-    lost: { ink: 'text-2', sign: 'dash', gain: 0, mark: 'text-2' }
+  // What the juniors say before a bite.
+  const ORDERS = {
+    hot: '뜨겁게',
+    cool: '식혀서'
   };
+  function bandText(order) { return M.bandOf(order).join('~') + '°C'; }
+  // Text and sign show the temperature. Points, cells and bar show the score, always in gold.
+  const TONE = {
+    burn: { ink: 'hot', sign: 'flame' },
+    good: { ink: 'primary', sign: 'sweat' },
+    ok:   { ink: 'text' },
+    cool: { ink: 'cool' },
+    cold: { ink: 'cool', sign: 'snow' },
+    lost: { ink: 'text-2', sign: 'dash' }
+  };
+  function pointInk(bite) {
+    return bite.verdict === 'burn' ? 'hot' : bite.points === 3 ? 'primary' : bite.points ? 'text' : 'text-2';
+  }
   // Boss size (Art.figure). Everything tied to his face follows it on the stage: the mouth
   // anchor, the hold point (the hold-to-mouth distance stays as drawn), the blow zone top,
   // the reaction bits. Result portraits use their own pixel grid.
@@ -101,7 +111,7 @@
     faceMode: 'idle',
     shakeT: 0,
     particles: [], falls: [], splashes: [], tableBits: [],
-    acc: { surf: 0, inner: 0, pot: 0, drop: 0 },
+    acc: { surf: 0, strand: 0, inner: 0, pot: 0, drop: 0 },
     dropAcc: 0, dropSide: 1,
     paused: false
   };
@@ -111,15 +121,15 @@
 
   const SOUND_GAIN = {
     wind: 0.537, blow: 0.232, lift: 2.282, shake: 2.242, eat: 1.673, drop: 5.086,
-    hot4: 1.877, hot3: 7.488, hot2: 9.09, good: 11.478, cool1: 17.181,
+    hot4: 1.877, hot3: 7.488, hot2: 9.09, hot1: 76.038, perfect: 2.35, good: 11.478, cool1: 17.181,
     cool2: 12.512, cool3: 3.043, cool4: 2.623, core: 1.075, card: 0.778, again: 0.62,
-    empty: 3, point: 1.3, pass: 1.3, fail: 1.7
+    empty: 4.25, point: 1.18, pass: 0.953, fail: 0.825, askHot: 0.8, askCool: 0.8
   };
   const SOUND_GROUPS = {
     ctrl: ['lift', 'shake', 'eat', 'drop', 'empty'],
     loop: ['wind', 'blow'],
-    react: ['hot4', 'hot3', 'hot2', 'good', 'cool1', 'cool2', 'cool3', 'cool4', 'core'],
-    ui: ['card', 'again', 'point', 'pass', 'fail']
+    react: ['hot4', 'hot3', 'hot2', 'hot1', 'perfect', 'good', 'cool1', 'cool2', 'cool3', 'cool4', 'core'],
+    ui: ['card', 'again', 'point', 'pass', 'fail', 'askHot', 'askCool']
   };
   const SOUND_GROUP = Object.fromEntries(Object.entries(SOUND_GROUPS).flatMap(
     ([group, names]) => names.map(name => [name, group])
@@ -284,6 +294,10 @@
       drop: () => { tone('sine', 102, 53, 0.12, 0.3); air(490, 170, 0.08, 0.43, 0, 0.9, 'lowpass'); splash(0.03, 0.4); },
       hot3: () => { syllable('아', 172, 109); syllable('우', 151, 93, 0.16); syllable('아', 138, 81, 0.33, 0.19); },
       hot2: () => { syllable('우', 99, 119); syllable('우', 119, 83, 0.105, 0.19); },
+      hot1: () => { syllable('아', 216, 126); air(2600, 3400, 0.16, 0.03, 0.07, 1.5, 'bandpass', 0.03); blip(410, 185, 0.06, 0, 0.09); },
+      perfect: () => { syllable('우', 75, 123, 0, 0.29); syllable('아', 123, 113, 0.10); syllable('우', 113, 68, 0.20, 0.28); blip(470, 595, 0.15, 0.28, 0.082); },
+      askHot: () => { blip(392, 392, 0.06); blip(587, 587, 0.09, 0.08); },
+      askCool: () => { blip(587, 587, 0.06); blip(392, 392, 0.09, 0.08); },
       good: () => { syllable('우', 99, 122); syllable('우', 122, 101, 0.10, 0.19); },
       cool1: () => { syllable('우', 88, 129); syllable('아', 129, 168, 0.1, 0.15); },
       cool2: () => { syllable('우', 125, 102); syllable('우', 102, 68, 0.11, 0.15); },
@@ -294,7 +308,7 @@
       point: () => {
         for (let i = 0; i < points; i++) {
           const hz = [523, 659, 784][i];
-          blip(hz, hz * 1.06, 0.075, i * POINT_GAP);
+          blip(hz, hz * 1.06, 0.075, i * POINT_GAP, 0.13 / Math.sqrt(points));
         }
       },
       pass: () => { blip(784, 880, 0.085); blip(1047, 1175, 0.14, 0.10); },
@@ -327,7 +341,7 @@
 
   const POINT_GAP = 0.09;
   const Snd = {
-    mix: null, on: true, loops: {}, last: {},
+    mix: null, on: true, loops: {}, last: {}, playedAt: {},
     init() {
       try {
         if (!this.mix) {
@@ -350,7 +364,13 @@
       (G.soundLog || (G.soundLog = [])).push([+when.toFixed(4), name, options.points || options.strength || 1]);
       if (G.soundLog.length > 400) G.soundLog.shift();
       /* TEST-ONLY END */
-      if (this.mix) return playSound(this.mix, name, options);
+      if (this.mix) {
+        // A stalled frame can compress game time into a much shorter audio interval.
+        const now = this.mix.c.currentTime + (options.delay || 0);
+        if (now - this.playedAt[name] < 0.08) return;
+        this.playedAt[name] = now;
+        return playSound(this.mix, name, options);
+      }
       if (SOUND_GROUP[name] === 'loop') return () => {};
     },
     loop(name, held) {
@@ -373,7 +393,8 @@
       phone.type = 'highpass'; phone.frequency.value = 300; phone.Q.value = 0.707;
       phone.connect(c.destination);
       const mix = createSoundMix(c, true, phone);
-      playSound(mix, name, { variation: false });
+      // Give the offline compressor the same lead-in for a short blip and a long take.
+      playSound(mix, name, { variation: false, delay: 0.15 });
       const frames = (await c.startRendering()).getChannelData(0);
       let peak = 0, squares = 0, count = 0;
       for (const frame of frames) {
@@ -454,21 +475,12 @@
     }
   }
 
+  // [grade, reason]
   function resultGrade(bowl) {
-    if (bowl.burns >= PARAMS.burnLimit) return '실패 · 들킴 ' + bowl.burns + '번';
-    if (bowl.score < GOAL.pass) return '실패 · ' + (GOAL.pass - bowl.score) + '점 모자람';
-    return bowl.score >= GOAL.best && bowl.burns === 0 ? '최상' : '합격';
-  }
-
-  function resultStory(bowl) {
-    if (bowl.burns >= PARAMS.burnLimit) return '동생들이 다 알았다.';
-    if (bowl.score < GOAL.pass) return '너무 식혀 먹었다.';
-    return bowl.burns ? '동생 하나가 눈치챘다.' : '아무도 눈치 못 챘다.';
-  }
-
-  function refreshStory() {
-    if (!$('start').classList.contains('hidden')) drawComic();
-    if (!$('result').classList.contains('hidden')) $('r-story').textContent = resultStory(G.bowl);
+    if (bowl.burns >= PARAMS.burnLimit) return ['실패', '앗 뜨거 ' + bowl.burns + '번'];
+    if (bowl.score < GOAL.pass) return ['실패', (GOAL.pass - bowl.score) + '점 모자람'];
+    if (bowl.score < GOAL.best) return ['합격', ''];
+    return bowl.burns ? ['합격', '앗 뜨거 ' + bowl.burns + '번'] : ['최상', ''];
   }
 
   // HUD canvases keep their slots. Only repaint pixels when their icon changes.
@@ -519,15 +531,14 @@
   function updateBiteCells(b, caught) {
     biteCells.forEach(function (cell, i) {
       var bite = b.bites[i];
-      var tone = bite && TONE[bite.verdict];
-      var current = !b.done && i === b.biteIndex;
-      var cls = 'bite' + (bite ? ' eaten v-' + bite.verdict : current ? ' current' : '');
+      var burnt = bite && bite.verdict === 'burn';
+      var current = !b.done && i === b.biteIndex && b.phase !== 'reveal';
+      var cls = 'bite' + (bite ? ' eaten p' + bite.points + (burnt ? ' burnt' : '') : current ? ' current' : '');
       if (cell.className === cls) return;
       cell.className = cls;
-      cell.style.setProperty('--gain', (tone ? tone.gain * 100 : 0) + '%');
-      cell.style.setProperty('--gain-color', tone ? UI[tone.fill || tone.ink] : 'transparent');
-      cell.style.borderBottomColor = tone && tone.line ? UI[tone.ink] : '';
-      drawHudIcon(cell, tone && tone.mark ? tone.sign : 'blank', tone && UI[tone.mark]);
+      cell.style.setProperty('--gain', (burnt ? 100 : bite ? bite.points * 100 / 3 : 0) + '%');
+      cell.style.setProperty('--gain-color', burnt ? UI['hot-fill'] : UI.primary);
+      drawHudIcon(cell, burnt ? 'flame' : bite && !bite.points ? 'dash' : 'blank', burnt ? UI.text : UI['text-2']);
     });
     caughtFaces.forEach(function (face, j) {
       var used = j < caught;
@@ -535,6 +546,21 @@
       // A persistent class starts the three blinks only on the first catch.
       face.classList.toggle('warn', j === 1 && caught === 1);
     });
+  }
+
+  var orderKey = '';
+  function updateOrder(b) {
+    var asking = G.phase === 'pick' || G.phase === 'hold';
+    var key = asking ? b.seed + '-' + b.biteIndex : '';
+    if (key === orderKey) return;
+    orderKey = key;
+    show('order', asking);
+    if (!asking) return;
+    var name = b.orders[b.biteIndex];
+    $('order').classList.toggle('cool', name === 'cool');
+    $('o-say').textContent = ORDERS[name] + ' 드시죠';
+    $('o-band').textContent = bandText(name);
+    Snd.play(name === 'cool' ? 'askCool' : 'askHot', { delay: 0.1 });
   }
 
   // M.eat appends to the live bowl immediately. Keep the last displayed view
@@ -558,7 +584,7 @@
     setScore(b.score, caught);
     updateBiteCells(b, caught);
     hud.classList.toggle('chewing', waiting);
-    hud.classList.toggle('revealed', b.phase === 'reveal');
+    hud.classList.toggle('revealed', b.phase === 'reveal' && !!G.res.points);
     hud.classList.toggle('first', G.firstBowl);
     hud.classList.toggle('passed', b.score >= GOAL.pass);
     $('bar').style.setProperty('--record', 100 * b.score / TOP_SCORE + '%');
@@ -567,13 +593,14 @@
     drawHudIcon($('star'), caught ? 'hollow' : 'star',
       caught ? UI.secondary : b.score >= GOAL.best ? UI.primary : UI.text);
 
+    updateOrder(live);
+
     var hint = '';
     if (G.cardShown && G.phase === 'reveal') {
-      hint = (G.res.verdict === 'burn' && b.burns < PARAMS.burnLimit ? '한 번 더 들키면 실패 · ' : '') +
-        (b.done ? '눌러서 결과' : '눌러서 다음 입');
+      hint = b.done ? '결과 보기' : G.res.verdict === 'burn' ? '한 번 더 뜨거우면 실패' : '다음 입';
     } else if (G.bowlsDone === 0) {
-      if (G.phase === 'pick') hint = '냄비 누르면 면 말기 → 떼면 들기';
-      else if (G.phase === 'hold') hint = '젓가락 꾹 = 풀기 · 후 = 식히기 · 위로 끌기 = 먹기';
+      if (G.phase === 'pick') hint = '냄비를 꾹 눌러 면 말기';
+      else if (G.phase === 'hold') hint = '꾹 눌러 면 풀고, 위로 끌어 먹기';
     }
     var hintEl = $('hint');
     if (hintEl.textContent !== hint) {
@@ -597,8 +624,6 @@
   function openBowl(sharedSeed) {
     var seed = sharedSeed || randomSeed();
     G.firstBowl = bowlCount === 0;
-    bowlCount++;
-    try { window.localStorage.setItem('ramen.bowls', String(bowlCount)); } catch (e) {}
     newBowl(seed, false);
   }
   function writeHash(seed) {
@@ -618,7 +643,7 @@
     G.shakeSm = 0; G.kbShake = 0;
     G.faceMode = 'idle'; G.res = null; G.preview = null; G.shakeT = 0;
     G.particles = []; G.falls = []; G.splashes = [];
-    G.acc = { surf: 0, inner: 0, pot: 0, drop: 0 };
+    G.acc = { surf: 0, strand: 0, inner: 0, pot: 0, drop: 0 };
     G.dropAcc = 0; G.dropSide = 1;
     show('card', false);
   }
@@ -637,11 +662,10 @@
       beginPick();
     } else {
       G.phase = 'start';
-      $('s-goal').textContent = PARAMS.bites + '입 ' + GOAL.pass + '점이면 합격 · 뜨겁게 먹을수록 높은 점수';
-      $('s-bite').textContent = '앗 뜨거 = 들킴 · ' + PARAMS.burnLimit + '번이면 실패';
+      $('s-goal').textContent = '동생이 시킨 온도로 먹으면 ' + PARAMS.points.hot.good + '점';
+      $('s-bite').textContent = '너무 뜨겁게 ' + PARAMS.burnLimit + '번 먹으면 실패';
       $('s-comic').classList.remove('shown');
       drawComic();
-      $('s-no').textContent = '그릇 No.' + seed;
       show('start', true);
       M.startPick(G.bowl);
       setBlowEnabled(false);
@@ -693,6 +717,7 @@
     G.dragId = G.grip = G.back = null; G.dragActive = false;
     G.dropAcc = 0;
     G.swingDir = 0; G.swingTravel = 0; G.swingPeak = 0; G.lastShakeT = -1;
+    G.eatFromY = HOLD.y;
     if (G.fingers.size) startGrip(G.fingers.keys().next().value, HOLD);
     setBlowEnabled(true);
     updateHud();
@@ -723,7 +748,7 @@
   }
 
   function biteFaceFx(res) {
-    var coreHot = res.cause.indexOf('속이 덜 식음') === 0;
+    var coreHot = !!res.cause;
     var reactionAt = coreHot ? MOTION.burst : MOTION.reaction;
     return {
       // Absolute amount eaten relative to an average bite, including any spilled strands.
@@ -733,25 +758,18 @@
     };
   }
 
-  // Tell him where the next higher score starts, or where the burn line is.
-  function nextStepText(verdict) {
-    if (verdict === 'lost') return '절반 넘게 흘리면 0점';
-    if (verdict === 'cold') return PARAMS.coolFrom + '°C부터 1점';
-    if (verdict === 'cool') return PARAMS.okFrom + '°C부터 2점';
-    if (verdict === 'ok') return PARAMS.lo + '°C부터 3점';
-    return PARAMS.burnFrom + '°C부터 앗 뜨거';
-  }
 
   function showCard(restore = false) {
     var r = G.res, b = G.bowl;
     G.cardShown = true;
     paintVerdict($('card'), $('c-sign'), r.verdict);
     $('c-temp').textContent = Math.round(r.P) + '°C';
-    $('c-verdict').textContent = r.verdictText + (r.verdict === 'burn' ? ' · 들킴' : '');
+    $('c-verdict').textContent = r.verdictText;
     var coreGap = Math.round(r.C) - Math.round(r.S) >= 8;
-    $('c-sc').textContent = coreGap ? '겉 ' + Math.round(r.S) + '° · 속 ' + Math.round(r.C) + '°' : '';
+    $('c-sc').textContent = coreGap ? '겉 ' + Math.round(r.S) + '° 속 ' + Math.round(r.C) + '°' : '';
     $('c-amt').textContent = r.points ? '+' + r.points + '점' : '0점';
-    $('c-cause').textContent = r.cause || nextStepText(r.verdict);
+    $('c-amt').style.color = UI[pointInk(r)];
+    $('c-cause').textContent = r.cause || (r.verdict === 'lost' ? '절반 넘게 흘림' : '시킨 온도 ' + bandText(r.order));
     show('card', true);
     updateHud();
     if (!restore && r.points) {
@@ -790,7 +808,6 @@
       }
       show('start', G.phase === 'start');
       show('result', G.phase === 'result');
-      refreshStory();
       setBlowEnabled(G.phase === 'hold');
       updateHud();
       return;
@@ -808,19 +825,20 @@
     if (!preview) {
       G.history[G.seed] = b.score;
       G.bowlsDone += 1;
+      bowlCount++;
+      try { window.localStorage.setItem('ramen.bowls', String(bowlCount)); } catch (e) {}
       G.firstBowl = false;
     }
     resetShare();
     resultShare = { seed: G.seed, score: b.score };
-    var [grade, reason] = resultGrade(b).split(' · ');
+    var [grade, reason] = resultGrade(b);
     $('r-grade').textContent = grade;
-    $('r-grade').classList.toggle('failed', !!reason);
-    $('r-reason').textContent = reason || '';
+    $('r-grade').classList.toggle('failed', grade === '실패');
+    $('r-reason').textContent = reason;
     $('r-value').textContent = b.score + '점';
     $('r-max').textContent = '/ ' + TOP_SCORE + '점';
-    $('r-goal').textContent = '합격 ' + GOAL.pass + '점 · 최상 ' + GOAL.best + '점, 들킴 없이';
-    $('r-story').textContent = resultStory(b);
-    $('r-previous').textContent = prev === undefined ? '' : '지난 기록 ' + prev + '점';
+    $('r-goal').textContent = '합격 ' + GOAL.pass + '점, 최상 ' + GOAL.best + '점';
+    $('r-previous').textContent = prev === undefined ? '' : '지난번 ' + prev + '점';
     renderBites(b.bites);
     show('result', true);
     if (!preview) Snd.play(reason ? 'fail' : 'card');
@@ -838,7 +856,9 @@
       slot.className = 'r-bite' + (bite ? ' v-' + bite.verdict : '');
       paintVerdict(slot, slot.querySelector('.r-sign'), bite && bite.verdict);
       slot.querySelector('.r-temp').textContent = bite ? Math.round(bite.P) + '°' : '-';
+      slot.querySelector('.r-order').textContent = bite ? ORDERS[bite.order] : '';
       slot.querySelector('.r-points').textContent = bite ? bite.points + '점' : '';
+      slot.querySelector('.r-points').style.color = bite ? UI[pointInk(bite)] : '';
 
       var face = slot.querySelector('canvas'), pen = Art.pen(face.getContext('2d'));
       pen.ctx.clearRect(0, 0, face.width, face.height);
@@ -867,7 +887,7 @@
     var card = resultShare;
     if (!card || card.sharing) return;
     var url = location.origin + location.pathname + '#b' + card.seed;
-    var text = '라면 식히기 · 그릇 No.' + card.seed + ' · ' + card.score + '점';
+    var text = '라면 식히기 ' + card.score + '점';
     card.sharing = true;
     try {
       if (navigator.share) {
@@ -942,7 +962,8 @@
     G.dragX = G.prevX = origin.x; G.dragY = origin.y;
     G.dragSince = G.t; G.dragTrail = [{ t: G.t, y: G.dragY }];
     G.swingDir = G.swingTravel = G.swingPeak = 0;
-    G.back = { x: p.x, y: p.y, weight: G.back ? G.back.weight : 0 };
+    var weight = G.back ? G.back.weight : 0;
+    G.back = { x: p.x, y: p.y, weight, from: weight, since: G.t };
   }
 
   function moveGrip(e) {
@@ -955,10 +976,12 @@
     var p = toCanvas(e);
     G.back.x = p.x; G.back.y = p.y;
     G.dragX = clamp(g.x + p.x - g.start.x, L.dragMargin, W - L.dragMargin);
-    G.dragY = clamp(g.y + p.y - g.start.y, L.dragMargin, HOLD.y + L.downLimit);
+    // A strong pull stops at the mouth instead of flying past it.
+    G.dragY = clamp(g.y + p.y - g.start.y, MOUTH.y, HOLD.y + L.downLimit);
   }
 
   function releaseGrip() {
+    G.back.from = G.back.weight; G.back.since = G.t;
     G.dragId = G.grip = null; G.dragActive = false;
     G.dragTrail = [];
   }
@@ -973,7 +996,11 @@
     if (G.phase === 'pick') {
       if (G.pickId === null) G.pickId = e.pointerId;
     } else if (!G.dragActive) {
-      startGrip(e.pointerId, G.lifting ? HOLD : G.bundle);
+      var origin = G.lifting ? HOLD : G.bundle;
+      // A settled bundle stops bobbing at the exact point that was grabbed.
+      if (!G.lifting) G.bundle.vx = G.bundle.vy = 0;
+      G.eatFromY = origin.y;
+      startGrip(e.pointerId, origin);
     }
     e.preventDefault();
   }
@@ -1012,7 +1039,7 @@
 
   function inMouthZone() {
     // The mouth radius alone also admits short upward slips.
-    return G.dragActive && HOLD.y - G.dragY >= 0.6 * (HOLD.y - MOUTH.y) &&
+    return G.dragActive && G.eatFromY - G.dragY >= 0.6 * (HOLD.y - MOUTH.y) &&
       Math.hypot(G.dragX - MOUTH.x, G.dragY - MOUTH.y) <= MOUTH.r;
   }
 
@@ -1109,6 +1136,17 @@
           max: rnd(...MOTION.surfaceLife), size: heat > 0.65 ? (Math.random() < 0.5 ? 4 : 3) : (heat > 0.3 ? 3 : 2),
           a: 0.18 + 0.6 * heat, k: 'surf' });
       }
+      // Nearly cooled noodles let go one clear strand at a time, left and right in turn.
+      // They start beside the bundle so they show against the table and the wall, not the shirt.
+      A.strand += rates.strand.rate * dt;
+      while (A.strand >= 1) {
+        A.strand -= 1;
+        G.strandSide = -(G.strandSide || 1);
+        var sx = bx + G.strandSide * (half + rnd(5, 11)), sy = by + rnd(14, 24);
+        for (var n = 0; n < 6; n++) {
+          spawn({ x: sx, y: sy + n * 3, vx: 0, vy: -20, life: 0, max: 1.5, size: 2, a: 0.95, k: 'strand', ph: n * 0.9 });
+        }
+      }
       A.inner += rates.inner.rate * dt;
       while (A.inner >= 1) {
         A.inner -= 1;
@@ -1127,6 +1165,7 @@
       p.life += dt;
       if (p.life >= p.max) continue;
       if (p.k === 'inner') p.x += Math.sin(p.life * 7 + p.ph) * 4 * dt;
+      else if (p.k === 'strand') p.x += Math.cos(p.life * 5 + p.ph) * 9 * dt;
       else p.x += Math.sin(p.life * 3 + p.y * 0.2) * 3 * dt;
       if (bp > 0 && p.y > BLOW_TOP && p.y < L.blowZone.bottom) {
         var side = p.x >= MOUTH.x ? 1 : -1;
@@ -1229,7 +1268,9 @@
     // Apply normal finger travel one-for-one. The spring handles the lift, swing and return.
     if (G.dragActive) {
       var g = G.grip;
-      bd.x += G.dragX - g.lastX;
+      var travel = G.dragX - g.lastX;
+      bd.x += travel;
+      sw.v -= 0.05 * travel / dt;
       bd.y += G.dragY - g.lastY;
       g.lastX = G.dragX; g.lastY = G.dragY;
     }
@@ -1248,13 +1289,15 @@
       bd.x = lerp(x, bd.x, MOTION.maxStep / step);
       bd.y = lerp(y, bd.y, MOTION.maxStep / step);
     }
-    if (G.lifting && bd.y <= HOLD.y + 1) G.lifting = false;
+    if (held || (Math.abs(bd.y - HOLD.y) <= 1 && Math.abs(bd.vy) < 8)) G.lifting = false;
     bd.x = clamp(bd.x, L.dragMargin, W - L.dragMargin);
-    bd.y = clamp(bd.y, L.dragMargin, G.lifting ? L.liftStart.y : HOLD.y + L.downLimit);
+    // Only the initial trip out of the soup starts below the downward stop.
+    bd.y = clamp(bd.y, L.dragMargin, Math.max(y, HOLD.y + L.downLimit));
     if (G.back) {
-      var rate = G.dragActive ? 1 / MOTION.grip : -1 / MOTION.release;
-      G.back.weight = clamp(G.back.weight + dt * rate, 0, 1);
-      if (!G.dragActive && G.back.weight < 1e-9) G.back = null;
+      var duration = G.dragActive ? MOTION.grip : MOTION.release;
+      var progress = Math.min(1, (G.t - G.back.since + 1e-9) / duration);
+      G.back.weight = lerp(G.back.from, G.dragActive ? 1 : 0, progress);
+      if (!G.dragActive && progress === 1) G.back = null;
     }
   }
 
@@ -1659,7 +1702,6 @@
       setTorso: function (arms) { TORSO_ARMS = arms === 'b' ? 'b' : 'a'; if (FIG) FIG.arms = TORSO_ARMS; },
       setSteam: function (style) { STEAM_STYLE = style === 'base' ? 'base' : 'bold'; },
       get figure() { return { fig: FIG, mouth: MOUTH, hold: HOLD, blowTop: BLOW_TOP }; },
-      refreshStory: refreshStory,
       soundLevels: soundLevels,
       setSeed: function (n) { newBowl(n, true); },
       // test only: run the loop for `sec` seconds in 1/60 steps (works when rAF is throttled)
@@ -1724,6 +1766,38 @@
     showResult(true);
   }
 
+  // Open dist/test.html?sheet to compare real game frames without writing image files.
+  function showSheet() {
+    const sheet = document.createElement('main');
+    sheet.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,360px);gap:12px;justify-content:safe center';
+    document.body.style.cssText = 'overflow:auto;touch-action:pan-x pan-y';
+    const snapshot = () => {
+      const host = document.createElement('section');
+      const root = host.attachShadow({ mode: 'open' });
+      const style = document.createElement('style');
+      style.textContent = document.querySelector('style').textContent +
+        '* { animation:none!important; transition:none!important } #stage { position:relative; pointer-events:none }';
+      const copy = stage.cloneNode(true);
+      copy.style.cssText = '--table-y:' + L.tableY;
+      const canvases = stage.querySelectorAll('canvas');
+      copy.querySelectorAll('canvas').forEach((el, i) => el.getContext('2d').drawImage(canvases[i], 0, 0));
+      root.append(style, copy);
+      sheet.append(host);
+    };
+    G.firstBowl = true;
+    for (const [temp, amount] of [[84, .2], [77, .2], [69, .2], [62, .2], [50, .2], [61, .02]]) {
+      newBowl(10300, true);
+      const b = window.__ramen.forceBite({ a: amount, c: .5 });
+      b.S = b.C = temp;
+      eatNow();
+      window.__ramen.tick(MOTION.next);
+      snapshot();
+    }
+    showCardPreview(['hot3', 'hot2', 'good', 'cool1', 'cool3']);
+    snapshot();
+    document.body.replaceChildren(sheet);
+  }
+
   /* TEST-ONLY END */
 
   function start() {
@@ -1731,11 +1805,12 @@
       Object.keys(UI).forEach(function (name) {
         document.documentElement.style.setProperty('--' + name, UI[name]);
       });
-      bindEvents();
-      layout();
       /* TEST-ONLY START */
       exposeHooks();
+      if (location.search === '?sheet') { showSheet(); return; }
       /* TEST-ONLY END */
+      bindEvents();
+      layout();
       openBowl(parseHash());
       lastT = performance.now();
       requestAnimationFrame(frame);

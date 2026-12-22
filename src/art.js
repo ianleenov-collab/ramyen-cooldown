@@ -57,7 +57,7 @@
     text: '#fff4dc', secondary: '#e3d4ba', primary: PAL.pot.base,
     'primary-depth': PAL.pot.dark, 'secondary-depth': '#5e4f3e',
     hot: TINT.hot3.base, 'hot-fill': PAL.soup.deep,
-    cool: '#6fa3c7', 'cool-fill': '#47789e',
+    cool: '#6fa3c7', 'cool-fill': '#47789e', 'cool-depth': '#2f6590',
     wall: PAL.wall.base, table: PAL.table.base
   };
 
@@ -90,7 +90,7 @@
     liftStart: { x: HOLD.x + 4, y: POT_Y - 6 }, // bundle as it leaves the soup
     downLimit: 4,                               // travel below the hold point
     dragMargin: 6,                              // bundle stays this far inside the canvas
-    openPad: 22,                                // mouth opens within mouth.r + this
+    openPad: 8,                                // mouth opens within mouth.r + this
     // Steam spawned over the soup (pot rim inner part).
     potSteam: { x0: 52, x1: 128, y0: POT_Y - 6, y1: POT_Y + 2 },
     // Blowing pushes steam down between these heights. 252 is not tied to an anchor.
@@ -553,6 +553,8 @@
         var rad = Math.PI / 180;
         angle = clamp(angle, S.fan[0] * rad, S.fan[1] * rad);
         var rest = Math.atan2(dy, dx);
+        // The second shaft splays slightly, staying inside the same fan.
+        if (i) angle = Math.max(S.fan[0] * rad, angle - 4 * rad);
         angle = lerp(rest, angle, o.back.weight === undefined ? 1 : o.back.weight);
         ex = tx + h[0] + length * Math.cos(angle);
         ey = ty + length * Math.sin(angle);

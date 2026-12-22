@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>라면 식히기</title>
-<meta name="description" content="뜨거운 걸 못 먹는 형님이 동생들 앞에서 안 들키게 라면을 식혀 먹는 도트 웹게임. 온도계 없이 김으로 판단.">
+<meta name="description" content="뜨거운 걸 못 먹는 형님의 라면 먹기. 도트 웹게임">
 <meta property="og:title" content="라면 식히기">
-<meta property="og:description" content="뜨거운 걸 못 먹는 형님, 동생들 앞에서 안 들키게 라면 5입">
+<meta property="og:description" content="뜨거운 걸 못 먹는 형님의 라면 먹기">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ramyen-cooldown.vercel.app/">
 <meta name="theme-color" content="#141b24">
@@ -18,7 +18,7 @@
     --panel: #141b24; --panel-2: #283440; --line: #c9b38c;
     --text: #fff4dc; --secondary: #e3d4ba; --primary: #e0b43c;
     --primary-depth: #8a6420; --secondary-depth: #5e4f3e;
-    --hot: #e8604c; --hot-fill: #b04522; --cool: #6fa3c7; --cool-fill: #47789e;
+    --hot: #e8604c; --hot-fill: #b04522; --cool: #6fa3c7; --cool-fill: #47789e; --cool-depth: #2f6590;
     --wall: #22303f; --table: #7a4a2b;
     --sans: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
     --pixel: 'Galmuri11', system-ui, sans-serif;
@@ -100,7 +100,7 @@
   #bar { left: 88px; top: 36px; width: 216px; height: calc(7 * var(--u)); }
   #fill { position: absolute; inset: 0 auto 0 0; width: var(--record); background: var(--primary); }
   @media (prefers-reduced-motion: no-preference) {
-    #card, .screen { animation: enter var(--enter-time) var(--ease); }
+    #card, #order, .screen { animation: enter var(--enter-time) var(--ease); }
     #hud.revealed #fill { transition: width var(--bar-time) var(--ease); }
     #hud.revealed #score { animation: pop var(--pop-time) var(--step); }
     #hud.passed #chip.crossed { animation: pass-blink var(--blink-time) var(--step) 2; }
@@ -130,11 +130,22 @@
     position: absolute; left: 62px; bottom: 10px; max-width: 290px; padding: 2px 6px;
     color: var(--secondary); word-break: keep-all; pointer-events: none;
   }
-  #hint:is([data-phase="hold"], [data-phase="pick"]) {
-    left: 50%; translate: -50% 0; top: 78px; bottom: auto;
-    width: max-content; max-width: 348px; text-align: center;
-  }
+  #hint[data-phase="reveal"] { left: 50%; translate: -50% 0; width: max-content; }
   #hint:empty { display: none; }
+
+  /* The junior's order stays from the twirl to the bite. Same paper as the comic bubbles. */
+  #order {
+    position: absolute; left: 96px; top: 72px; width: 248px; height: 64px; padding: 6px 10px;
+    display: grid; grid-template-rows: 30px 22px;
+    color: var(--panel); background: var(--text); pointer-events: none; white-space: nowrap;
+  }
+  #order::after {
+    content: ''; position: absolute; right: 20px; top: 100%; width: 8px; height: 4px;
+    background: var(--text); box-shadow: 4px 4px 0 -2px var(--text);
+  }
+  #o-say { font: 700 24px/30px var(--pixel); color: var(--hot-fill); }
+  #o-band { font: 700 16px/22px var(--pixel); }
+  #order.cool #o-say { color: var(--cool-depth); }
   #blow { position: absolute; left: 6px; bottom: 10px; width: 48px; height: 48px; }
   #blow:disabled { cursor: default; border-color: var(--secondary-depth); color: var(--secondary); }
   #blow::after {
@@ -142,7 +153,9 @@
     width: calc((100% - 8px) * var(--b, 1)); background: var(--cool-fill);
   }
   #blow.on::after { background: var(--cool); }
-  #blow.empty::after { width: 36px; background: var(--secondary); }
+  #blow.empty::after {
+    width: 36px; background: repeating-linear-gradient(90deg, var(--secondary) 0 4px, transparent 4px 8px);
+  }
 
   /* One fixed box for every verdict. The pot stays visible through and below it. */
   #card {
@@ -160,7 +173,7 @@
   #c-verdict { font: 700 24px/32px var(--pixel); }
   #c-sign, .r-sign { width: calc(7 * var(--u)); height: calc(7 * var(--u)); }
   #c-sc { text-align: right; }
-  #c-sc, #c-cause { color: var(--text-2); }
+  #c-cause { color: var(--text-2); }
 
   /* Start and result */
   .screen {
@@ -201,12 +214,11 @@
     from { visibility: hidden; transform: translateY(var(--panel-rise)); }
     to { visibility: visible; transform: translateY(0); }
   }
-  #s-no { display: none; }
   #s-rules { list-style: none; padding: 0; margin: 0; text-align: left; line-height: 22px; }
   #s-rules li { padding-left: 10px; position: relative; }
   #s-rules li::before { content: ''; position: absolute; left: 0; top: 9px; width: 4px; height: 4px; background: var(--primary); }
   #s-credits { width: 100%; word-break: keep-all; text-wrap: balance; }
-  #s-credits a { display: inline-block; padding: 12px 4px; color: inherit; }
+  #s-credits a { display: inline-block; margin-left: 12px; padding: 12px 4px; color: inherit; }
 
   #result {
     display: grid; grid-template-columns: repeat(5, 64px); column-gap: 2px;
@@ -224,11 +236,12 @@
   #r-value { font: 700 36px/44px var(--pixel); }
   #r-max { font: 600 16px/22px var(--sans); }
   .r-bite {
-    display: grid; grid-template-rows: 68px 18px 32px 18px;
+    display: grid; grid-template-rows: 20px 68px 18px 32px 18px;
     justify-items: center; align-items: center;
   }
-  .r-bite > canvas:first-child { width: 64px; height: 68px; background: var(--panel-2); }
+  .r-bite > canvas:not(.r-sign) { width: 64px; height: 68px; background: var(--panel-2); }
   .r-temp { font: 700 24px/32px var(--pixel); }
+  .r-order { color: var(--secondary); }
   #r-btns {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px;
     padding-bottom: 4px;
@@ -238,7 +251,7 @@
     overflow-wrap: anywhere; max-height: 72px; overflow: auto; touch-action: pan-y;
     user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
   }
-  #r-share-link:empty, #r-previous:empty, #r-story:empty, #err:empty { display: none; }
+  #r-share-link:empty, #r-previous:empty, #err:empty { display: none; }
   #err { position: absolute; inset: auto 4px 4px; color: var(--hot); background: var(--panel); z-index: 9; }
 </style>
 </head>
@@ -261,7 +274,7 @@
       <canvas id="star" width="5" height="5"></canvas>
       <span id="pass-label" class="hud-label">합격</span>
       <span id="best-label" class="hud-label">최상</span>
-      <span id="caught-label" class="hud-label">들킴</span>
+      <span id="caught-label" class="hud-label">앗 뜨거</span>
       <button id="snd" class="btn sub" type="button" aria-label="소리 켬">
         <svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
           <rect x="1" y="6" width="3" height="4"/>
@@ -283,6 +296,7 @@
       </button>
     </div>
     <div id="hint"></div>
+    <div id="order" class="hidden" role="status"><span id="o-say"></span><span id="o-band"></span></div>
 
     <button id="blow" class="btn sub" type="button" disabled aria-label="후">후</button>
 
@@ -302,15 +316,14 @@
         <span class="panel"><canvas width="80" height="68"></canvas><span class="bubble thought">뜨거운 거 못 먹는데…</span></span>
         <span class="panel"><canvas width="80" height="68"></canvas><span class="bubble">뜨거운 것도 잘 드시죠?</span></span>
       </button>
-      <div id="s-no"></div>
       <ul id="s-rules">
         <li id="s-goal"></li>
         <li id="s-bite"></li>
-        <li>온도계 없음 · 김으로 판단</li>
+        <li>김이 많이 나면 뜨거움</li>
       </ul>
       <button id="s-go" class="btn" type="button">시작</button>
       <footer id="s-credits">
-        <span id="s-entry">패럴렉스 출품작</span> ·
+        <span id="s-entry">패럴렉스 출품작</span>
         <a href="https://github.com/ianleenov-collab/ramyen-cooldown#readme" target="_blank" rel="noopener">작품 소개</a>
       </footer>
     </div>
@@ -320,9 +333,9 @@
       <div id="r-reason"></div>
       <div id="r-score"><span id="r-value"></span><span id="r-max"></span></div>
       <div id="r-goal"></div>
-      <div id="r-story"></div>
       <template id="r-bite">
         <div class="r-bite">
+          <span class="r-order"></span>
           <canvas width="32" height="34" aria-hidden="true"></canvas>
           <canvas class="r-sign" width="7" height="7" aria-hidden="true"></canvas>
           <span class="r-temp"></span>
