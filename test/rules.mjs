@@ -55,20 +55,35 @@ function follow(seed, index, order) {
   const b = M.createBowl(seed), [low, high] = M.bandOf(order), dt = 1 / 60;
   b.biteIndex = index;
   M.startPick(b); b.aTarget = b.size; M.liftBite(b);
-  let t = 0, blow = true, from = null, share = 0;
+  let t = 0, blow = true, from = null, share = 0, breaths = 0, blew = false;
   while (Math.round(M.perceived(b)) >= low && t < 40) {
     if (from === null && Math.round(M.perceived(b)) <= high) { from = t; share = b.a / b.size; }
     if (b.lock || b.B < 0.03) blow = false;
     else if (b.B > 0.6) blow = true;
     M.step(b, dt, { blowing: t >= 4 && blow, shakeI: t < 4 ? Math.min(1.1, 0.95 * M.spillStart(b.c)) : 0 });
+    if (from === null && b.blowingNow && !blew) breaths++;
+    blew = b.blowingNow;
     t += dt;
   }
-  return { stay: t - from, share };
+  return { stay: t - from, share, breaths };
 }
 const followed = ['hot', 'cool'].map((o) => bowls.slice(0, 100).flatMap((_, i) => [0, 1, 2].map((n) => follow(10000 + i, n, o))));
 const usual = (list) => list.map((r) => r.stay).sort((a, b) => a - b)[Math.floor(list.length / 2)];
 rule('시킨 온도를 맞추는 동안 면이 저절로 흘러내리지 않음', followed.flat().every((r) => r.share > 0.9));
 rule('계속 불어도 시킨 온도에 2초 넘게 머묾', followed.every((list) => usual(list) > 2), followed.map((list) => usual(list).toFixed(1)).join(' '));
+rule('식혀서 온도까지 숨 세 번 안에 도달', followed[1].filter((r) => r.breaths <= 3).length >= followed[1].length * 0.9);
+function held(hold, release) {
+  const b = M.createBowl(10000), dt = 1 / 60;
+  M.startPick(b); b.aTarget = b.size; M.liftBite(b);
+  const start = M.perceived(b);
+  let t = 0, first = 0;
+  for (; t < hold; t += dt) { M.step(b, dt, { blowing: true, shakeI: 0 }); if (t < 1) first = start - M.perceived(b); }
+  for (let r = 0; r < release; r += dt) M.step(b, dt, { blowing: false, shakeI: 0 });
+  M.step(b, dt, { blowing: true, shakeI: 0 });
+  return { blowing: b.blowingNow, first };
+}
+rule('불기 시작한 1초에 5°C 넘게 떨어지지 않음', held(1, 0).first < 5, held(1, 0).first.toFixed(1));
+rule('숨을 다 쓰면 버튼을 뗐다 눌러야 다시 붊', held(4.5, 0).blowing && !held(10, 0).blowing && held(10, 0.5).blowing);
 rule('오래 기다려도 뜨겁게를 맞출 수 있음', bowls.every((b0, i) => {
   const b = M.createBowl(10000 + i);
   for (let t = 0; t < 600; t++) M.coolBowl(b, 1);

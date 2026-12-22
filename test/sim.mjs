@@ -68,14 +68,26 @@ const rhythm = (loosen, blow, end) => () => {
   const slip = (random() - 0.5) * 0.3;
   return (t) => ({ press: t < loosen, blow: t >= loosen && t < loosen + blow + slip, eat: t >= end + slip });
 };
-function bestOf(options) {
+function bestOf(options, make = rhythm) {
   let top = { avg: -1 };
-  for (const o of options) { seed = 5; const r = run(rhythm(...o), 60); if (r.avg > top.avg) top = { avg: r.avg, o }; }
+  for (const o of options) { seed = 5; const r = run(make(...o), 60); if (r.avg > top.avg) top = { avg: r.avg, o }; }
   seed = 5;
-  return top.o.map((n) => +n.toFixed(2)).join('/') + '초 ' + run(rhythm(...top.o), 600, 20000).text;
+  return top.o.map((n) => +n.toFixed(2)).join('/') + '초 ' + run(make(...top.o), 600, 20000).text;
 }
-const timings = [], waits = [];
+// The same, but with one blowing time for each order. It takes a stopwatch, so it is watched, not blocked.
+const twoTimes = (hot, cool) => (bowl) => {
+  const end = 2.5 + (bowl.orders[bowl.biteIndex] === 'hot' ? hot : cool), late = 0.4 + random() * 0.8;
+  let blow = true;
+  return (t, b) => {
+    if (b.lock || b.B < 0.03) blow = false;
+    else if (b.B > 0.6) blow = true;
+    return { press: t < 2.5 && b.c > 0.4, blow: t >= 2.5 && blow, eat: t >= end + late };
+  };
+};
+const timings = [], waits = [], pairs = [];
 for (let loosen = 0; loosen <= 2.5; loosen += 0.5) for (let blow = 0; blow <= 2.5; blow += 0.25) for (const rest of [0.2, 1.5, 3]) timings.push([loosen, blow, loosen + blow + rest]);
 for (let end = 3; end < 20; end += 0.5) waits.push([0, 0, end], [2.5, 0, end]);
+for (let hot = 1; hot <= 4; hot += 0.5) for (let cool = 4; cool <= 11; cool += 0.5) pairs.push([hot, cool]);
 console.log('외운 박자', bestOf(timings));
+console.log('주문마다 외운 시간', bestOf(pairs, twoTimes));
 console.log('안 불고 기다리기', bestOf(waits));

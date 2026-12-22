@@ -28,23 +28,23 @@
     heatSpread: 19, tangleOdds: [0.34, 0.70],
     // clump
     clumpRanges: { loose: [0.15, 0.30], mid: [0.45, 0.60], tangle: [0.80, 0.92] },
-    clumpFloor: 0.12, loosenRate: 0.19,
+    clumpFloor: 0.12, loosenRate: 0.25,
     // start temps
     surfOffset: -2, coreOffset: 1,
     // breath
-    breathUse: 0.38, breathRecover: 0.55,
-    blowBase: 0.25, blowGain: 0.75,
+    breathUse: 0.20, breathRecover: 0.70,
+    blowBase: 0.50, blowGain: 0.50,
     // shake
     shakeSpeed: 600, shakeMax: 1.5, shakeTau: 0.15,
     // heat exchange
     sizeBase: 1.6, sizePerA: 3, sizeMin: 0.7, sizeMax: 1.4,
-    airBase: 0.008, airBlow: 0.30, airShake: 0.002,
-    scBase: 0.005, scGain: 0.76,
+    airBase: 0.008, airBlow: 0.155, airShake: 0.002,
+    scBase: 0.005, scGain: 1.15,
     scToSurf: 0.6, coreAir: 0.08,
     // losses
-    dropStart: 1.3, dropLoose: 0.30, dropTight: 0.60, dropRate: 0.9,
+    dropStart: 1.3, dropLoose: 0.30, dropTight: 0.60, dropRate: 0.6,
     // Noodles start slipping only after every order had time to be met (12-23: 8 s was too early for cool).
-    fatigueStart: 16, fatigueRate: 0.25,
+    fatigueStart: 17, fatigueRate: 0.25,
     // perception
     wBase: 0.72, wGain: 0.6, wHalf: 0.08, wMin: 0.1, wMax: 0.8
   };
